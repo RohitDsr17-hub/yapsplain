@@ -1,8 +1,23 @@
-{ "name": "@yap/remotion-root", "version": "0.1.0", "private": true, "type": "module",
+{
+  "name": "@yap/remotion-root",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render": "tsx scripts/render.ts"
+    "render": "tsx scripts/render.ts",
+    "make-video": "tsx scripts/make-video.ts"
   },
-  "dependencies": { "@yap/components": "workspace:*", "@yap/scene-schema": "workspace:*", "@yap/timing": "workspace:*",
-    "remotion": "4.0.550", "@remotion/cli": "4.0.550", "@remotion/bundler": "4.0.550", "@remotion/renderer": "4.0.550",
-    "react": "19.1.1", "react-dom": "19.1.1" } }
+  "dependencies": {
+    "@yap/components": "workspace:*",
+    "@yap/scene-schema": "workspace:*",
+    "@yap/timing": "workspace:*",
+    "remotion": "4.0.550",
+    "@remotion/cli": "4.0.550",
+    "@remotion/bundler": "4.0.550",
+    "@remotion/renderer": "4.0.550",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "@yap/providers": "workspace:*"
+  }
+}

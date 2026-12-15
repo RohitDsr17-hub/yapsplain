@@ -1,6 +1,9 @@
 import React from "react";
 import { COMPONENT_SPECS, type ComponentSpec, type RenderInput, type RenderScene } from "@yap/scene-schema";
-import { AbsoluteFill, Audio, Sequence, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+
+/** Signed URLs (Lambda) pass through; bare names are files in the bundle's public folder (local). */
+const src = (s: string) => (/^(https?:|data:|blob:)/.test(s) ? s : staticFile(s));
 import { SceneContext, ThemeContext } from "./context";
 import { Background, Captions, Headline } from "./primitives";
 import { THEMES } from "./theme";
@@ -48,7 +51,7 @@ const SceneView: React.FC<{ rs: RenderScene; isLast: boolean }> = ({ rs, isLast 
         {rs.scene.onScreenText && <Headline text={rs.scene.onScreenText} />}
         {View ? <View {...(rs.scene.props as object)} /> : null}
       </AbsoluteFill>
-      {rs.audioSrc && <Audio src={rs.audioSrc} />}
+      {rs.audioSrc && <Audio src={src(rs.audioSrc)} />}
     </SceneContext.Provider>
   );
 };
@@ -69,7 +72,7 @@ export const Explainer: React.FC<RenderInput> = (input) => {
         <Captions phrases={input.captions} />
         {input.musicSrc && (
           <Audio
-            src={input.musicSrc}
+            src={src(input.musicSrc)}
             volume={(f) => 0.12 * Math.min(1, f / 30, (durationInFrames - f) / 45)}
           />
         )}

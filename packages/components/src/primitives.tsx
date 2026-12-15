@@ -109,18 +109,16 @@ export const Headline: React.FC<{ text: string }> = ({ text }) => {
 export const Background: React.FC = () => {
   const t = useTheme();
   const frame = useCurrentFrame();
+  // Soft blobs as radial gradients (a blur filter is far too slow to render per frame).
   const blobs = [0, 1, 2].map((i) => {
     const x = 200 + random(`bx${i}`) * 700 + Math.sin(frame / 90 + i * 2) * 60;
     const y = 300 + random(`by${i}`) * 1200 + Math.cos(frame / 110 + i) * 70;
-    const r = 260 + random(`br${i}`) * 220;
+    const r = 420 + random(`br${i}`) * 260;
     const c = i === 1 ? t.accentSoft : t.primarySoft;
-    return <circle key={i} cx={x} cy={y} r={r} fill={c} opacity={t.name === "light" ? 0.55 : 0.45} />;
+    return `radial-gradient(circle ${r}px at ${x.toFixed(0)}px ${y.toFixed(0)}px, ${c}${t.name === "light" ? "cc" : "99"} 0%, ${c}00 100%)`;
   });
   return (
-    <AbsoluteFill style={{ background: `linear-gradient(180deg, ${t.bg} 0%, ${t.bgDeep} 100%)` }}>
-      <svg width={FRAME.width} height={FRAME.height} style={{ position: "absolute", filter: "blur(80px)" }}>
-        {blobs}
-      </svg>
+    <AbsoluteFill style={{ background: [...blobs, `linear-gradient(180deg, ${t.bg} 0%, ${t.bgDeep} 100%)`].join(", ") }}>
       <svg width={FRAME.width} height={FRAME.height} style={{ position: "absolute", opacity: 0.35 }}>
         <defs>
           <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse">

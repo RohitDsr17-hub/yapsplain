@@ -6,7 +6,8 @@
     "studio": "pnpm --filter @yap/remotion-root studio",
     "render": "pnpm --filter @yap/remotion-root render --",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "make-video": "pnpm --filter @yap/remotion-root make-video --"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
