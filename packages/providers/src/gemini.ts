@@ -2,6 +2,8 @@ import { z } from "zod";
 import { COMPONENT_SPECS, ICON_NAMES, MAX_SECONDS, MIN_SECONDS, ScenePlan, WORDS_PER_MINUTE, checkPlan } from "@yap/scene-schema";
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+/** Tried in order when the main model stays busy or its (free tier) quota is used up. */
+export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.5-flash").split(",").filter(Boolean);
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 
 /** JSON Schema for Gemini's structured output, built from the same Zod schema we validate with. */
@@ -9,7 +11,26 @@ export function planJsonSchema() {
   const schema = z.toJSONSchema(ScenePlan, { target: "draft-2020-12", unrepresentable: "any" }) as Record<string, unknown>;
   delete schema.$schema;
   // Gemini handles anyOf more reliably than oneOf.
-  return JSON.parse(JSON.stringify(schema).replaceAll('"oneOf"', '"anyOf"'));
+  return simplifySchema(JSON.parse(JSON.stringify(schema).replaceAll('"oneOf"', '"anyOf"')));
+}
+
+/**
+ * Drop length, size and pattern limits. Gemini refuses schemas with "too many states";
+ * the prompt states the limits and Zod still checks them (with one fix-up retry).
+ */
+const DROP = new Set(["minLength", "maxLength", "minItems", "maxItems", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "pattern", "format"]);
+function simplifySchema(node: any): any {
+  if (Array.isArray(node)) return node.map(simplifySchema);
+  if (!node || typeof node !== "object") return node;
+  const out: any = {};
+  for (const [k, v] of Object.entries(node)) {
+    // Inside "properties" the keys are field names, not keywords.
+    if (k === "properties") out[k] = Object.fromEntries(Object.entries(v as object).map(([f, sv]) => [f, simplifySchema(sv)]));
+    // Long enums (the icon list) are listed in the prompt instead.
+    else if (k === "enum" && Array.isArray(v) && v.length > 20) continue;
+    else if (!DROP.has(k)) out[k] = simplifySchema(v);
+  }
+  return out;
 }
 
 /** System prompt: rules plus each component's guide and example, straight from the registry. */
@@ -44,8 +65,32 @@ export interface PlanResult {
   usage?: unknown;
 }
 
+/** Retry on busy (503) and rate-limit (429) responses with growing waits: 2, 4, 8, 16 s. */
+export async function fetchWithRetry(url: string, init: RequestInit, tries = 5): Promise<Response> {
+  for (let i = 1; ; i++) {
+    const res = await fetch(url, init);
+    if (res.ok || i >= tries || ![429, 500, 502, 503, 504].includes(res.status)) return res;
+    // A used-up daily quota won't recover in seconds; don't burn more requests on it.
+    if (res.status === 429 && /per ?day|PerDay/i.test(await res.clone().text())) return res;
+    const wait = 2 ** i * 1000;
+    console.warn(`  ${new URL(url).host} answered ${res.status}, retrying in ${wait / 1000} s`);
+    await new Promise((r) => setTimeout(r, wait));
+  }
+}
+
 async function callGemini(apiKey: string, contents: unknown[]) {
-  const res = await fetch(`${API}/${GEMINI_MODEL}:generateContent`, {
+  const models = [GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS.filter((m) => m !== GEMINI_MODEL)];
+  let res!: Response;
+  for (const [i, model] of models.entries()) {
+    if (i) console.warn(`  ${models[i - 1]} answered ${res.status}, trying ${model}`);
+    res = await callModel(model, apiKey, contents);
+    if (![429, 503].includes(res.status)) break;
+  }
+  return parseGemini(res);
+}
+
+function callModel(model: string, apiKey: string, contents: unknown[]) {
+  return fetchWithRetry(`${API}/${model}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
@@ -57,7 +102,10 @@ async function callGemini(apiKey: string, contents: unknown[]) {
         temperature: 0.7,
       },
     }),
-  });
+  }, 3);
+}
+
+async function parseGemini(res: Response) {
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 500)}`);
   const body = (await res.json()) as any;
   const text: string = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
