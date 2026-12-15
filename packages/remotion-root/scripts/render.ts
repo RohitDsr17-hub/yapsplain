@@ -68,7 +68,7 @@ if (values.mp4) {
     codec: "h264",
     audioCodec: "aac",
     crf: 20,
-    output: file,
+    outputLocation: file,
     inputProps: input as any,
     concurrency: 4,
     browserExecutable,
