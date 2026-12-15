@@ -1,0 +1,8 @@
+{ "name": "@yap/remotion-root", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "tsx scripts/render.ts"
+  },
+  "dependencies": { "@yap/components": "workspace:*", "@yap/scene-schema": "workspace:*", "@yap/timing": "workspace:*",
+    "remotion": "4.0.550", "@remotion/cli": "4.0.550", "@remotion/bundler": "4.0.550", "@remotion/renderer": "4.0.550",
+    "react": "19.1.1", "react-dom": "19.1.1" } }

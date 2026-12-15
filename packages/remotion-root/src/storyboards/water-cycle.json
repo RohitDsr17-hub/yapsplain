@@ -1,0 +1,134 @@
+{
+  "title": "How the water cycle works",
+  "scenes": [
+    {
+      "id": "intro",
+      "component": "TitleCard",
+      "narration": "Ever wondered where rain actually comes from? The water you drank today may once have been part of a cloud, or even a glacier. Let's see how the water cycle works.",
+      "props": { "title": "How the water cycle works", "subtitle": "The never-ending journey of water", "icon": "Drop" },
+      "cues": [{ "onWord": "cloud", "action": "showSubtitle" }]
+    },
+    {
+      "id": "big-idea",
+      "component": "KeywordHighlight",
+      "onScreenText": "The big idea",
+      "narration": "Here's the big idea. The Earth's water never really disappears. It just keeps moving, around and around, in a loop.",
+      "props": { "phrase": "Water never disappears, it just moves", "keywords": ["never", "moves"], "icon": "ArrowsClockwise" },
+      "cues": [
+        { "onWord": "never", "action": "highlightKeyword", "target": 0 },
+        { "onWord": "moving", "action": "highlightKeyword", "target": 1 }
+      ]
+    },
+    {
+      "id": "evaporation",
+      "component": "ParticleProcess",
+      "onScreenText": "Step 1: Evaporation",
+      "narration": "It all starts with the sun. When sunlight heats oceans, rivers and lakes, water evaporates. It turns into an invisible gas called water vapour, and rises into the sky.",
+      "props": {
+        "from": { "label": "Ocean", "icon": "Waves" },
+        "to": { "label": "Sky", "icon": "CloudSun" },
+        "particle": "vapour",
+        "direction": "up",
+        "particleLabel": "Water vapour"
+      },
+      "cues": [
+        { "onWord": "heats", "action": "start" },
+        { "onWord": "evaporates", "action": "speedUp" },
+        { "onWord": "vapour", "action": "showLabel" },
+        { "onWord": "sky", "action": "arrive" }
+      ]
+    },
+    {
+      "id": "condensation",
+      "component": "ProcessSteps",
+      "onScreenText": "Step 2: Condensation",
+      "narration": "Higher up, the air is much cooler. So the vapour cools down and condenses into tiny droplets. Billions of these droplets cluster together to form clouds.",
+      "props": {
+        "steps": [
+          { "label": "Cool air up high", "detail": "Temperature drops with height", "icon": "ThermometerCold" },
+          { "label": "Vapour condenses", "detail": "Gas turns into tiny droplets", "icon": "Drop" },
+          { "label": "Clouds form", "detail": "Billions of droplets together", "icon": "Cloud" }
+        ]
+      },
+      "cues": [
+        { "onWord": "cooler", "action": "revealStep", "target": 0 },
+        { "onWord": "condenses", "action": "revealStep", "target": 1 },
+        { "onWord": "clouds", "action": "revealStep", "target": 2 }
+      ]
+    },
+    {
+      "id": "precipitation",
+      "component": "ParticleProcess",
+      "onScreenText": "Step 3: Precipitation",
+      "narration": "When the droplets grow too heavy, gravity pulls them down as precipitation. That could be rain, snow, sleet or hail, depending on how cold it is.",
+      "props": {
+        "from": { "label": "Cloud", "icon": "CloudRain" },
+        "to": { "label": "Land", "icon": "Mountains" },
+        "particle": "water",
+        "direction": "down",
+        "particleLabel": "Rain, snow, hail"
+      },
+      "cues": [
+        { "onWord": "heavy", "action": "start" },
+        { "onWord": "precipitation", "action": "speedUp" },
+        { "onWord": "rain", "action": "showLabel" },
+        { "onWord": "cold", "action": "arrive" }
+      ]
+    },
+    {
+      "id": "collection",
+      "component": "LabeledDiagram",
+      "onScreenText": "Step 4: Collection",
+      "narration": "Then comes collection. Rainwater flows into rivers, soaks into the ground where plants drink it, and finally makes its way back to the oceans.",
+      "props": {
+        "subject": { "label": "Where rain goes", "icon": "CloudRain" },
+        "labels": [
+          { "text": "Rivers", "icon": "Boat", "position": "topLeft" },
+          { "text": "Groundwater", "icon": "DropHalf", "position": "topRight" },
+          { "text": "Plants", "icon": "Plant", "position": "bottomLeft" },
+          { "text": "Oceans", "icon": "Waves", "position": "bottomRight" }
+        ]
+      },
+      "cues": [
+        { "onWord": "rivers", "action": "revealLabel", "target": 0 },
+        { "onWord": "ground", "action": "revealLabel", "target": 1 },
+        { "onWord": "plants", "action": "revealLabel", "target": 2 },
+        { "onWord": "oceans", "action": "revealLabel", "target": 3 }
+      ]
+    },
+    {
+      "id": "loop",
+      "component": "CycleDiagram",
+      "onScreenText": "The full loop",
+      "narration": "And then the sun heats it again. Evaporation, condensation, precipitation, collection. Round and round, the same water has travelled like this for billions of years.",
+      "props": {
+        "center": "Water cycle",
+        "stages": [
+          { "label": "Evaporation", "icon": "Sun" },
+          { "label": "Condensation", "icon": "Cloud" },
+          { "label": "Precipitation", "icon": "CloudRain" },
+          { "label": "Collection", "icon": "Waves" }
+        ]
+      },
+      "cues": [
+        { "onWord": "evaporation", "action": "revealStage", "target": 0 },
+        { "onWord": "condensation", "action": "revealStage", "target": 1 },
+        { "onWord": "precipitation", "action": "revealStage", "target": 2 },
+        { "onWord": "collection", "action": "revealStage", "target": 3 },
+        { "onWord": "round", "action": "completeLoop" }
+      ]
+    },
+    {
+      "id": "recap",
+      "component": "SummaryCard",
+      "onScreenText": "Quick recap",
+      "narration": "So, the next time it rains, remember that every drop has been on a long journey. The sun lifts it, the clouds carry it, and the rain brings it back home.",
+      "props": { "points": ["The sun lifts water up", "Clouds carry it far", "Rain brings it home"], "icon": "ArrowsClockwise" },
+      "cues": [
+        { "onWord": "lifts", "action": "revealPoint", "target": 0 },
+        { "onWord": "carry", "action": "revealPoint", "target": 1 },
+        { "onWord": "brings", "action": "revealPoint", "target": 2 }
+      ]
+    }
+  ]
+}

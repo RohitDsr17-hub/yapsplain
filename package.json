@@ -1,0 +1,18 @@
+{
+  "name": "yapsplain",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "studio": "pnpm --filter @yap/remotion-root studio",
+    "render": "pnpm --filter @yap/remotion-root render --",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.0",
+    "vitest": "^4.0.0"
+  }
+}
