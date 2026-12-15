@@ -1,4 +1,5 @@
 import type { ScenePlan } from "@yap/scene-schema";
+import { fetchWithRetry } from "./gemini";
 import { alignmentToWords, type CharAlignment, type SceneVoice } from "@yap/timing";
 
 export const ELEVEN_MODEL = process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2";
@@ -23,7 +24,7 @@ export async function voiceScene(opts: {
 }): Promise<{ audio: Buffer; alignment: CharAlignment }> {
   const apiKey = opts.apiKey ?? process.env.ELEVENLABS_API_KEY;
   if (!apiKey) throw new Error("ELEVENLABS_API_KEY is not set");
-  const res = await fetch(`${API}/text-to-speech/${opts.voiceId}/with-timestamps?output_format=mp3_44100_128`, {
+  const res = await fetchWithRetry(`${API}/text-to-speech/${opts.voiceId}/with-timestamps?output_format=mp3_44100_128`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "xi-api-key": apiKey },
     body: JSON.stringify({
