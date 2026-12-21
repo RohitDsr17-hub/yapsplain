@@ -1,0 +1,72 @@
+/* GENERATED from packages/brand/tokens.json by `pnpm brand:css`. Do not edit by hand. */
+:root {
+  color-scheme: light;
+  --color-ground: #F2F0EB;
+  --color-surface: #FFFFFF;
+  --color-raised: #E8E5DE;
+  --color-line: #D5D1C8;
+  --color-ink: #0B0B0C;
+  --color-muted: #55524C;
+  --color-primary: #C2410C;
+  --color-on-primary: #FFFFFF;
+  --color-cool: #0E7490;
+  --color-on-cool: #FFFFFF;
+  --color-poster: #111113;
+  --color-poster-ink: #F5F3EF;
+  --color-success: #047857;
+  --color-warning: #B45309;
+  --color-danger: #B91C1C;
+  --color-focus: #0E7490;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --touch-min: 44px;
+  --max-width: 1280px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ground: #0B0B0C;
+    --color-surface: #151517;
+    --color-raised: #1E1E21;
+    --color-line: #2A2A2E;
+    --color-ink: #F5F3EF;
+    --color-muted: #A3A09A;
+    --color-primary: #FF5B1F;
+    --color-on-primary: #0B0B0C;
+    --color-cool: #22D3EE;
+    --color-on-cool: #0B0B0C;
+    --color-poster: #1E1E21;
+    --color-poster-ink: #F5F3EF;
+    --color-success: #34D399;
+    --color-warning: #FBBF24;
+    --color-danger: #F87171;
+    --color-focus: #22D3EE;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #0B0B0C;
+  --color-surface: #151517;
+  --color-raised: #1E1E21;
+  --color-line: #2A2A2E;
+  --color-ink: #F5F3EF;
+  --color-muted: #A3A09A;
+  --color-primary: #FF5B1F;
+  --color-on-primary: #0B0B0C;
+  --color-cool: #22D3EE;
+  --color-on-cool: #0B0B0C;
+  --color-poster: #1E1E21;
+  --color-poster-ink: #F5F3EF;
+  --color-success: #34D399;
+  --color-warning: #FBBF24;
+  --color-danger: #F87171;
+  --color-focus: #22D3EE;
+}
