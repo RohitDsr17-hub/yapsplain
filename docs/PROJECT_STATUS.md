@@ -4,7 +4,7 @@ This file is the **source of truth** for what has been built. Every pull request
 
 Last updated: 21 Dec 2026 (F06 App shell, F07 live website)
 
-**Live app:** https://yapsplain.vercel.app (updates on every merge to `main`; each PR gets its own preview link from Vercel)
+**Run the app:** on gR's Mac at http://localhost:3000 (`cd ~/Documents/yapsplain && git pull && pnpm dev`). No cloud hosting yet; gR decided against Vercel on 21 Dec 2026.
 
 ## How we work
 
@@ -45,7 +45,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 |---|---|---|---|
 | F05 | App scaffold: Next.js web app, Premiere brand colours and fonts, light/dark theme, health check, automatic checks | ✅ Done | PR #2 |
 | F06 | App shell: sidebar and top bar on laptop, bottom tab bar on phone, empty page for each section | ✅ Done | PR #3 |
-| F07 | Live website on Vercel (every PR gets a preview link) | ✅ Done | live at https://yapsplain.vercel.app |
+| F07 | Run the app on gR's Mac (localhost); own server with a public IP later | ✅ Done (localhost) | http://localhost:3000 on gR's Mac |
 | F08 | Database connection (MongoDB Atlas) | 🙋 Needs gR's Atlas account | |
 | F09 | Sign in with Google, invite-only | 🙋 Needs a Google sign-in app | |
 | F10 | Private workspace per user (nobody sees anyone else's data) | ⏳ Not started | |
@@ -95,13 +95,13 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 
 ## What each finished feature delivered
 
-### F07 Live website (21 Dec 2026)
+### F07 Run the app locally (21 Dec 2026)
 
-**In plain words:** the app is on the internet at https://yapsplain.vercel.app. Every merge to `main` updates it automatically, and every pull request gets its own preview link (only visible when signed in to Vercel), so changes can be tried in a browser before merging.
+**In plain words:** the app runs on gR's Mac at http://localhost:3000 (and on the same Wi-Fi at the Mac's local address, port 3000). We briefly put it on Vercel, but gR prefers to host it ourselves, so Vercel is not used. A server with a public IP comes later, when others need to use the app.
 
-What was set up: Vercel project `yapsplain` (free Hobby plan) with Root Directory `apps/web`, connected to this GitHub repo through the Vercel GitHub app. No code changes were needed.
+How to run it: `cd ~/Documents/yapsplain && git pull && pnpm dev`. Stop it with `pkill -f "next dev"`.
 
-How it was checked: the live home page loads and `/api/health` answers `{"ok": true}`; a preview of PR #3 built without errors.
+How it was checked: on gR's Mac, the home page, `/calendar`, `/settings` and `/api/health` all load.
 
 ### F06 App shell (PR #3, 21 Dec 2026)
 
@@ -150,10 +150,10 @@ How it was checked
 | Instagram | Meta developer app (stays in dev mode) | F26 |
 | YouTube | YouTube Data API project, plus audit request | F28 |
 
-Already set up: Gemini API key, ElevenLabs API key (free plan), Vercel (free Hobby plan, connected to GitHub).
+Already set up: Gemini API key, ElevenLabs API key (free plan), the app runs locally on gR's Mac.
 
 ## Decisions log
 
 - 21 Dec 2026: build one small feature per pull request; this file is updated in every PR and is the source of truth.
-- 21 Dec 2026: the app is hosted on Vercel; `main` = live site, PRs = preview links.
+- 21 Dec 2026: no Vercel. Test on localhost (gR's Mac); self-host on our own server with a public IP later.
 - 21 Dec 2026: Premiere is the app's brand (see `packages/brand/tokens.json`). Videos keep their own look.
