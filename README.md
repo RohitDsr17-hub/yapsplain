@@ -2,12 +2,14 @@
 
 Turn an idea into a narrated 60 to 90 second educational explainer (1080x1920, motion graphics synced to an AI voice).
 
-This is Phase 1 of the build plan: prove the animation and voice sync before building app screens.
+**What's built so far:** see [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md), the source of truth. Every feature PR updates it.
 
 ## Packages
 
 | Package | What it does |
 | --- | --- |
+| `apps/web` | The Next.js web app (the dashboard). |
+| `packages/brand` | Premiere design tokens. `pnpm brand:css` regenerates the web app's colours from `tokens.json`. |
 | `packages/scene-schema` | The scene plan (what Gemini writes) and render input (what Remotion reads), in Zod. Component specs: props, cue actions, LLM guide. |
 | `packages/timing` | Voice timing to frames: characters to words, cues to frames, scene lengths, captions. |
 | `packages/components` | The Remotion component library in the house style (light and dark themes) and the `Explainer` composition. |
@@ -17,6 +19,8 @@ This is Phase 1 of the build plan: prove the animation and voice sync before bui
 
 ```bash
 pnpm install
+pnpm dev                  # web app at http://localhost:3000
+pnpm build:web
 pnpm test                 # schema + timing tests
 pnpm typecheck
 pnpm studio               # Remotion Studio for live previews
