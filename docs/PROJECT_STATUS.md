@@ -2,7 +2,9 @@
 
 This file is the **source of truth** for what has been built. Every pull request that adds or changes a feature also updates this file, so the PR itself is the proof. If it is not marked Done here on `main`, it is not built.
 
-Last updated: 21 Dec 2026 (F05 App scaffold)
+Last updated: 21 Dec 2026 (F06 App shell, F07 live website)
+
+**Live app:** https://yapsplain.vercel.app (updates on every merge to `main`; each PR gets its own preview link from Vercel)
 
 ## How we work
 
@@ -19,12 +21,12 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | Phase | Done | Total |
 |---|---|---|
 | 1. Video engine | 3 | 4 |
-| 2. Web app foundations | 1 | 7 |
+| 2. Web app foundations | 3 | 7 |
 | 3. Create a video | 0 | 11 |
 | 4. Library and home | 0 | 3 |
 | 5. Publishing | 0 | 5 |
 | 6. Polish | 0 | 3 |
-| **All** | **4** | **33** |
+| **All** | **6** | **33** |
 
 ## Features
 
@@ -42,8 +44,8 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | # | Feature | Status | Proof |
 |---|---|---|---|
 | F05 | App scaffold: Next.js web app, Premiere brand colours and fonts, light/dark theme, health check, automatic checks | ✅ Done | PR #2 |
-| F06 | App shell: top navigation on laptop, bottom tab bar on phone, empty page for each section | ⏳ Not started | |
-| F07 | Live website on Vercel (every PR gets a preview link) | 🙋 Needs gR's Vercel account | |
+| F06 | App shell: sidebar and top bar on laptop, bottom tab bar on phone, empty page for each section | ✅ Done | PR #3 |
+| F07 | Live website on Vercel (every PR gets a preview link) | ✅ Done | live at https://yapsplain.vercel.app |
 | F08 | Database connection (MongoDB Atlas) | 🙋 Needs gR's Atlas account | |
 | F09 | Sign in with Google, invite-only | 🙋 Needs a Google sign-in app | |
 | F10 | Private workspace per user (nobody sees anyone else's data) | ⏳ Not started | |
@@ -93,6 +95,33 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 
 ## What each finished feature delivered
 
+### F07 Live website (21 Dec 2026)
+
+**In plain words:** the app is on the internet at https://yapsplain.vercel.app. Every merge to `main` updates it automatically, and every pull request gets its own preview link (only visible when signed in to Vercel), so changes can be tried in a browser before merging.
+
+What was set up: Vercel project `yapsplain` (free Hobby plan) with Root Directory `apps/web`, connected to this GitHub repo through the Vercel GitHub app. No code changes were needed.
+
+How it was checked: the live home page loads and `/api/health` answers `{"ok": true}`; a preview of PR #3 built without errors.
+
+### F06 App shell (PR #3, 21 Dec 2026)
+
+**In plain words:** the app now has its frame and you can move around it. On a laptop there is a sidebar (Home, Explainers, Calendar, Settings, Team) and a top bar with search, a New video button, theme, notifications and profile. On a phone there is a bottom tab bar (Home, Explainers, a big orange Create button, Calendar, Profile), like a native app. Every section has its own page, with a note saying which feature will fill it.
+
+What was added
+- One navigation list (`apps/web/lib/nav.ts`) that drives both the sidebar and the phone tab bar, so they never disagree. The native apps can copy it later.
+- Pages: Home `/`, Explainers `/explainers`, New video `/create`, Calendar `/calendar`, Settings `/settings`, Team `/team`, plus a "page not found" screen.
+- Phosphor icons: outline normally, filled orange for the section you're on.
+- Theme button is now an icon (Match device, Light, Dark) in the laptop top bar and on Settings.
+- Phone details: 44 px touch targets, tab bar clears the iPhone home indicator, content never hides under it.
+
+Not real yet (comes later): search, notifications and profile are buttons with nothing behind them; Team will be admin-only after sign-in (F09, F11).
+
+How it was checked
+- `pnpm test`: 13 tests pass, including new ones for which tab is highlighted.
+- `pnpm typecheck` and `pnpm build:web` pass.
+- Opened every page in a browser at laptop and iPhone sizes, light and dark. Tapping Calendar in the phone tab bar opens `/calendar` and highlights it. An unknown address shows the 404 page.
+- Screenshots: `previews/app/f06-shell-desktop-dark.png`, `previews/app/f06-shell-phone-light.png` in project files.
+
 ### F05 App scaffold (PR #2, 21 Dec 2026)
 
 **In plain words:** the empty shell of the website now exists. It runs, it uses the chosen Premiere look (Anton headlines, Geist text, orange and teal), it switches between light and dark, and it works on phone and laptop. There are no real screens yet; the home page is a placeholder.
@@ -114,7 +143,6 @@ How it was checked
 
 | For | What | Needed by |
 |---|---|---|
-| Live website | Vercel account (free Hobby plan) | F07 |
 | Database | MongoDB Atlas account, free M0 cluster | F08 |
 | Sign in | Google Cloud OAuth client | F09 |
 | Video files | Cloudflare R2 bucket | F19 |
@@ -122,9 +150,10 @@ How it was checked
 | Instagram | Meta developer app (stays in dev mode) | F26 |
 | YouTube | YouTube Data API project, plus audit request | F28 |
 
-Already set up: Gemini API key, ElevenLabs API key (free plan).
+Already set up: Gemini API key, ElevenLabs API key (free plan), Vercel (free Hobby plan, connected to GitHub).
 
 ## Decisions log
 
 - 21 Dec 2026: build one small feature per pull request; this file is updated in every PR and is the source of truth.
+- 21 Dec 2026: the app is hosted on Vercel; `main` = live site, PRs = preview links.
 - 21 Dec 2026: Premiere is the app's brand (see `packages/brand/tokens.json`). Videos keep their own look.
