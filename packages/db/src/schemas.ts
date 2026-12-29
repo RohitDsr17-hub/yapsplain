@@ -5,11 +5,16 @@ import { z } from "zod";
 // with the features that use them.
 
 const objectId = z.instanceof(ObjectId);
+/** Emails are stored lower-case everywhere, so sign-in can match an invite exactly. */
+const email = z.string().email().refine((e) => e === e.toLowerCase(), "email must be lower-case");
+/** Free videos per person before a paid plan is needed. */
+export const FREE_VIDEO_LIMIT = 3;
+
 const timestamps = { createdAt: z.date(), updatedAt: z.date() };
 
 export const userSchema = z.object({
   _id: objectId,
-  email: z.string().email().refine((e) => e === e.toLowerCase(), "email must be lower-case"),
+  email,
   name: z.string().nullish(),
   image: z.string().nullish(),
   emailVerified: z.date().nullish(),
@@ -17,6 +22,11 @@ export const userSchema = z.object({
   status: z.enum(["active", "removed"]),
   workspaceId: objectId,
   dailyVideoLimit: z.number().int().min(0).max(100).default(10),
+  // Pricing (gR, 30 Dec 2026): everyone starts on "free" with FREE_VIDEO_LIMIT videos; paid plans
+  // come once posting works, and early subscribers keep a founder price while they stay subscribed.
+  plan: z.enum(["free", "founder", "paid"]).default("free"),
+  freeVideosUsed: z.number().int().min(0).default(0),
+  founderPriceInr: z.number().int().positive().nullable().default(null),
   lastSeenAt: z.date().nullish(),
   ...timestamps,
 });
@@ -38,7 +48,7 @@ export type Workspace = z.infer<typeof workspaceSchema>;
 
 export const inviteSchema = z.object({
   _id: objectId,
-  email: z.string().email(),
+  email,
   tokenHash: z.string().length(64),
   invitedBy: objectId,
   dailyVideoLimit: z.number().int().min(0).max(100),
@@ -59,4 +69,9 @@ export type AppSettings = z.infer<typeof appSettingsSchema>;
 /** A new workspace with every default filled in. */
 export function newWorkspace(ownerId: ObjectId, now = new Date()): Workspace {
   return workspaceSchema.parse({ _id: new ObjectId(), ownerId, createdAt: now, updatedAt: now });
+}
+
+/** True when a free user still has free videos left (paid and founder plans use their plan's limits). */
+export function hasFreeVideosLeft(user: Pick<User, "plan" | "freeVideosUsed">): boolean {
+  return user.plan !== "free" || user.freeVideosUsed < FREE_VIDEO_LIMIT;
 }

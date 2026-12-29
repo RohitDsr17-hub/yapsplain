@@ -7,7 +7,7 @@ services:
       dockerfile: ${DOCKERFILE:-Dockerfile}
       args:
         APP_VERSION: ${APP_VERSION:-dev}
-    image: yapsplain-web
+    image: yapsplain-web:latest
     restart: unless-stopped
     env_file: .env
     expose:

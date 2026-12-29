@@ -1,13 +1,19 @@
-// Runs once when the server starts. Makes sure the database collections and indexes exist,
-// so a fresh database works without a manual setup step.
+// Runs once when the server starts. Sets up the database collections and indexes, retrying in
+// the background until it works, so a database that is briefly down at start doesn't leave the
+// app without its unique indexes. /api/health reports unhealthy until setup has succeeded.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.MONGODB_URI) return;
-  try {
-    const { ensureDatabase, getDb } = await import("@yap/db");
-    const report = await ensureDatabase(await getDb());
-    console.log(`[db] ready; new collections: ${report.created.join(", ") || "none"}`);
-  } catch (err) {
-    // The app still starts; /api/health reports the database problem.
-    console.error("[db] setup failed:", err instanceof Error ? err.message : err);
-  }
+  const { ensureDatabaseOnce } = await import("@yap/db");
+
+  const attempt = async (n: number): Promise<void> => {
+    try {
+      await ensureDatabaseOnce();
+      console.log("[db] ready");
+    } catch (err) {
+      const wait = Math.min(60, 2 ** n) * 1000;
+      console.error(`[db] setup failed (attempt ${n + 1}), retrying in ${wait / 1000}s:`, err instanceof Error ? err.message : err);
+      setTimeout(() => void attempt(n + 1), wait).unref?.();
+    }
+  };
+  void attempt(0);
 }

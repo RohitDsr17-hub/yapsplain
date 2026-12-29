@@ -33,7 +33,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | 9. Polish | 0 | 3 |
 | **All** | **6** | **39** |
 
-**Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. Prices and the first niche are drafts, not confirmed. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
+**Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
 ## Features
 
@@ -105,7 +105,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 
 | # | Feature | Status | Proof |
 |---|---|---|---|
-| F38 | Paid plans with Razorpay, video limits per plan | ⏳ Not started | |
+| F38 | Paid plans with Razorpay (from about ₹999 a month), video limits per plan, founder price kept by early subscribers | ⏳ Not started | |
 
 ### Phase 8. Learning from results
 
@@ -128,17 +128,19 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 **In plain words:** the app can now talk to a database, and it is packed up to run on our own server. When the app starts, it creates the tables it needs by itself. The health page (`/api/health`) says whether the database is reachable. For the server, there is a ready-made recipe: one script prepares a fresh AWS machine, and after that every merge to `main` updates the live app automatically, with a free HTTPS certificate. Nothing is live yet because the AWS and Atlas accounts don't exist yet.
 
 What was added
-- `packages/db`: MongoDB connection, the shapes of users, workspaces, invites and app settings (from the database design doc), and setup for 7 collections with their indexes: users, authAccounts, sessions, invites, workspaces, rateLimits, appSettings. The other collections come with the features that use them.
+- `packages/db`: MongoDB connection, the shapes of users, workspaces, invites and app settings (from the database design doc, plus each person's plan, free videos used and founder price), and setup for 7 collections with their indexes: users, authAccounts, sessions, invites, workspaces, rateLimits, appSettings. The other collections come with the features that use them.
 - The app sets up the database when it starts (`apps/web/instrumentation.ts`). `pnpm db:setup` does the same by hand.
-- `/api/health` now reports the database: `ok`, `not_configured` or `error`.
+- `/api/health` now reports the database: `ok`, `not_configured` or `error`. On the server a missing or broken database makes it fail (503), so a bad deploy is caught; error details stay in the server log.
+- Database setup retries in the background if the database is down when the app starts, and the app only reports healthy once setup has finished.
 - `Dockerfile`: the production image (about 320 MB).
-- `deploy/`: Docker Compose (app and Caddy for HTTPS), `server-setup.sh` (one-time setup for an Ubuntu server), `deploy.sh` (update and restart, then wait for the health check), `.env.example`.
-- `.github/workflows/deploy.yml`: on every merge to `main`, logs in to the server and runs `deploy.sh`. It is skipped until the server's address and key are saved as GitHub secrets.
+- `deploy/`: Docker Compose (app and Caddy for HTTPS), `server-setup.sh` (one-time setup for an Ubuntu server), `deploy.sh` (update and restart, wait for the health check, and put the previous version back if it fails), `.env.example`, and `README.md` with every click for gR.
+- `.github/workflows/deploy.yml`: after every merge to `main` whose checks pass, logs in to the server, writes its settings from GitHub secrets and runs `deploy.sh`. It is skipped until the server's address and key are saved as GitHub secrets.
 - Fonts now ship with the app instead of being fetched from Google at build time, so server builds work offline.
 - Fixes from the first hand test: the two theme buttons now always agree; Team can be reached from Settings on phone and tablet; placeholder pages say "Coming soon" instead of a developer note; the search box and bell are hidden until they work.
 
 How it was checked
-- `pnpm test`: 17 tests pass against a real MongoDB 8, including "setup is safe to run twice" and "two users can't share an email". CI now starts MongoDB for these.
+- Code review fixes (deploy waits for checks, rollback, setup retry, health strictness, no error text in public, lower-case invite emails, theme in a second tab, pinned deploy action) are in.
+- `pnpm test`: 20 tests pass against a real MongoDB 8, including "setup is safe to run twice" and "two users can't share an email". CI now starts MongoDB for these.
 - `pnpm typecheck` and `pnpm build:web` pass.
 - The production image was built and run with Docker Compose and Caddy, exactly as on the server. `https://localhost/api/health` answered `ok: true` with the database `ok`, and plain http redirects to https.
 - In a browser: both theme buttons stay in sync, and the Team link shows on phone.
@@ -208,5 +210,6 @@ Already set up: Gemini API key, ElevenLabs API key (free plan; a paid plan, from
 - 21 Dec 2026: build one small feature per pull request; this file is updated in every PR and is the source of truth.
 - 21 Dec 2026: no Vercel. Self-host on our own server.
 - 30 Dec 2026: production on our own AWS server (EC2, Mumbai) with Docker and Caddy, database on MongoDB Atlas; gR wants to test once, when something real works.
+- 30 Dec 2026: 3 free videos per person, subscriptions once posting works (from about ₹999 a month), founder price for early subscribers.
 - 30 Dec 2026: gR chose "Daily Picks, then paid plans". Order: main app, Daily Picks, posting, paid plans, learning.
 - 21 Dec 2026: Premiere is the app's brand (see `packages/brand/tokens.json`). Videos keep their own look.

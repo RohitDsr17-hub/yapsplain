@@ -18,11 +18,19 @@ function read(): Choice {
 }
 
 function subscribe(onChange: () => void) {
+  // Another tab changed the theme: copy its saved choice onto this page, then re-read.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== null && e.key !== KEY) return;
+    const root = document.documentElement;
+    if (e.newValue === "light" || e.newValue === "dark") root.dataset.theme = e.newValue;
+    else delete root.dataset.theme;
+    onChange();
+  };
   window.addEventListener(EVENT, onChange);
-  window.addEventListener("storage", onChange); // another tab changed it
+  window.addEventListener("storage", onStorage);
   return () => {
     window.removeEventListener(EVENT, onChange);
-    window.removeEventListener("storage", onChange);
+    window.removeEventListener("storage", onStorage);
   };
 }
 

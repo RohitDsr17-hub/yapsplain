@@ -7,8 +7,11 @@ name: Deploy
 #   MONGODB_URI     the MongoDB Atlas connection string
 #   SITE_ADDRESS    optional: the domain; defaults to <ip-with-dashes>.sslip.io
 # Until DEPLOY_HOST exists, this job is skipped.
+# Runs only after the Checks workflow has passed on main, so a failing test never goes live.
 on:
-  push:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -16,6 +19,7 @@ concurrency: deploy
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - name: Check deploy settings
@@ -29,7 +33,7 @@ jobs:
           echo "site=${SITE:-$(echo "$HOST" | tr . -).sslip.io}" >> "$GITHUB_OUTPUT"
       - name: Deploy to server
         if: steps.cfg.outputs.ready == 'yes'
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           SITE_ADDRESS: ${{ steps.cfg.outputs.site }}
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
@@ -44,7 +48,7 @@ jobs:
             cd /opt/yapsplain
             umask 077
             printf 'SITE_ADDRESS=%s\nMONGODB_URI=%s\nMONGODB_DB=yapsplain\n' "$SITE_ADDRESS" "$MONGODB_URI" > deploy/.env
-            bash deploy/deploy.sh
+            bash deploy/deploy.sh "${{ github.event.workflow_run.head_sha || github.sha }}"
       - name: Live address
         if: steps.cfg.outputs.ready == 'yes'
         run: echo "Live at https://${{ steps.cfg.outputs.site }}"
