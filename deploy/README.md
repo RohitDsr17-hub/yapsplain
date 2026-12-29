@@ -9,11 +9,11 @@ One-time setup, about 20 minutes, all in a browser. After it, every merge to `ma
 4. **Network Access > Add IP Address > Allow access from anywhere** (we narrow it to the server's IP later).
 5. **Connect > Drivers**: copy the connection string and put the password into it. This is `MONGODB_URI`. The same string opens the database in MongoDB Compass.
 
-## 2. Server: AWS EC2 (about $20 to $25 a month)
-1. Create an AWS account at https://aws.amazon.com and add a budget alert (Billing > Budgets, e.g. $30 a month).
+## 2. Server: AWS EC2 (about $35 to $40 a month)
+1. Create an AWS account at https://aws.amazon.com and add a budget alert (Billing > Budgets, e.g. $50 a month).
 2. Switch the region (top right) to **Asia Pacific (Mumbai)**.
 3. EC2 > **Launch instance**:
-   - Name `yapsplain`, image **Ubuntu Server 24.04 LTS**, type **t3.small**.
+   - Name `yapsplain`, image **Ubuntu Server 24.04 LTS**, type **t3.medium** (2 vCPUs, 4 GB memory: the web app plus the video maker, which renders one video at a time, about 5 minutes each). Storage: **30 GB** gp3, for the finished videos.
    - Key pair: **Create new key pair**, name `yapsplain`, type RSA, format `.pem`. It downloads; keep it safe.
    - Network: allow **SSH**, **HTTPS** and **HTTP** from the internet.
    - Storage: **20 GB**.

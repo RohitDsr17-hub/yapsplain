@@ -10,7 +10,7 @@ export const IDEA_MAX = 2000;
 /** A storyboard still "planning" after this long is treated as failed (the server restarted mid-way). */
 export const PLANNING_STALE_MS = 15 * 60 * 1000;
 
-export const explainerStatus = z.enum(["planning", "planFailed", "planReady"]);
+export const explainerStatus = z.enum(["planning", "planFailed", "planReady", "videoQueued", "rendering", "renderFailed", "videoReady"]);
 export type ExplainerStatus = z.infer<typeof explainerStatus>;
 
 export const ideaText = z
@@ -32,6 +32,18 @@ export interface Explainer {
   planAttempts: number;
   planModel: string | null;
   planStartedAt: Date | null;
+  // Making the video (voice, timing, render). Filled once the person presses Make the video.
+  voice?: VoiceChoice;
+  theme?: "light" | "dark";
+  renderStep?: string | null;
+  renderProgress?: number;
+  renderError?: string | null;
+  queuedAt?: Date | null;
+  renderStartedAt?: Date | null;
+  renderHeartbeatAt?: Date | null;
+  /** Path of the MP4 relative to VIDEO_DIR. */
+  videoFile?: string | null;
+  videoSeconds?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -115,4 +127,80 @@ export async function failStalePlanning(db: Db, before = new Date(Date.now() - P
     { $set: { status: "planFailed", planError: "This was interrupted. Please try again.", updatedAt: new Date() } },
   );
   return r.modifiedCount;
+}
+
+// ---- Making the video ----
+
+export const VOICES = {
+  sarah: { label: "Sarah", description: "Female, warm and clear", elevenLabsId: "EXAVITQu4vr4xnSDxMaL" },
+  george: { label: "George", description: "Male, calm storyteller", elevenLabsId: "JBFqnCBsd6RMkjVDRZzb" },
+} as const;
+export type VoiceChoice = keyof typeof VOICES;
+export const voiceChoice = z.enum(["sarah", "george"]);
+export const themeChoice = z.enum(["light", "dark"]);
+
+/** A render with no heartbeat for this long is treated as dead (the worker restarted). */
+export const RENDER_STALE_MS = 3 * 60 * 1000;
+
+/** Queue the video. Only a ready storyboard, or a failed or finished video (to remake it), can be queued. */
+export async function queueVideo(db: Db, workspaceId: ObjectId, id: ObjectId, opts: { voice: VoiceChoice; theme: "light" | "dark" }, now = new Date()) {
+  const r = await col(db).updateOne(
+    { _id: id, workspaceId, status: { $in: ["planReady", "renderFailed", "videoReady"] } },
+    {
+      $set: {
+        status: "videoQueued",
+        voice: opts.voice,
+        theme: opts.theme,
+        renderStep: "Waiting for its turn",
+        renderProgress: 0,
+        renderError: null,
+        queuedAt: now,
+        renderStartedAt: null,
+        renderHeartbeatAt: null,
+        updatedAt: now,
+      },
+    },
+  );
+  return r.modifiedCount === 1;
+}
+
+/** The worker takes the oldest queued video. */
+export async function claimNextVideo(db: Db, now = new Date()) {
+  return col(db).findOneAndUpdate(
+    { status: "videoQueued" },
+    { $set: { status: "rendering", renderStartedAt: now, renderHeartbeatAt: now, renderStep: "Starting", updatedAt: now } },
+    { sort: { queuedAt: 1 }, returnDocument: "after" },
+  );
+}
+
+export async function reportRender(db: Db, id: ObjectId, step: string, progress: number) {
+  await col(db).updateOne(
+    { _id: id, status: "rendering" },
+    { $set: { renderStep: step, renderProgress: Math.max(0, Math.min(1, progress)), renderHeartbeatAt: new Date() } },
+  );
+}
+
+export async function finishRender(db: Db, id: ObjectId, video: { file: string; seconds: number }) {
+  await col(db).updateOne(
+    { _id: id, status: "rendering" },
+    { $set: { status: "videoReady", videoFile: video.file, videoSeconds: video.seconds, renderStep: null, renderProgress: 1, updatedAt: new Date() } },
+  );
+}
+
+export async function failRender(db: Db, id: ObjectId, message: string) {
+  await col(db).updateOne({ _id: id, status: "rendering" }, { $set: { status: "renderFailed", renderError: message, updatedAt: new Date() } });
+}
+
+/** Renders whose worker stopped sending heartbeats go back to failed, so the person can retry. */
+export async function failStaleRenders(db: Db, now = new Date()) {
+  const r = await col(db).updateMany(
+    { status: "rendering", renderHeartbeatAt: { $lt: new Date(now.getTime() - RENDER_STALE_MS) } },
+    { $set: { status: "renderFailed", renderError: "Making the video was interrupted. Please try again.", updatedAt: now } },
+  );
+  return r.modifiedCount;
+}
+
+/** How many videos are ahead of this one in the queue. */
+export async function queuePosition(db: Db, queuedAt: Date) {
+  return col(db).countDocuments({ status: { $in: ["videoQueued", "rendering"] }, queuedAt: { $lt: queuedAt } });
 }

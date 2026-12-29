@@ -1,5 +1,5 @@
 import { ObjectId, type Db } from "mongodb";
-import { newWorkspace, type Invite, type User } from "./schemas";
+import { FREE_VIDEO_LIMIT, newWorkspace, type Invite, type User } from "./schemas";
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
@@ -70,4 +70,19 @@ export async function createUserWithWorkspace(db: Db, person: NewPerson, now = n
     );
   }
   return user;
+}
+
+/** Uses up one free video. Admins and paid plans aren't limited. Returns false when none are left. */
+export async function useFreeVideo(db: Db, userId: ObjectId) {
+  const users = db.collection<User>("users");
+  const user = await users.findOne({ _id: userId });
+  if (!user) return false;
+  if (user.role === "admin" || user.plan !== "free") return true;
+  const r = await users.updateOne({ _id: userId, plan: "free", freeVideosUsed: { $lt: FREE_VIDEO_LIMIT } }, { $inc: { freeVideosUsed: 1 } });
+  return r.modifiedCount === 1;
+}
+
+/** Gives a free video back (when queueing failed after it was used up). */
+export async function refundFreeVideo(db: Db, userId: ObjectId) {
+  await db.collection<User>("users").updateOne({ _id: userId, plan: "free", freeVideosUsed: { $gt: 0 } }, { $inc: { freeVideosUsed: -1 } });
 }

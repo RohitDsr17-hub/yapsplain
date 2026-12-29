@@ -27,6 +27,7 @@ export const COLLECTIONS: Record<string, IndexDescription[]> = {
   explainers: [
     { key: { workspaceId: 1, createdAt: -1 }, name: "workspace_recent" },
     { key: { status: 1, planStartedAt: 1 }, name: "status_planStarted" },
+    { key: { status: 1, queuedAt: 1 }, name: "status_queued" },
   ],
 };
 

@@ -24,14 +24,14 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 |---|---|---|
 | 1. Video engine | 3 | 4 |
 | 2. Web app foundations | 4 | 7 |
-| 3. Create a video | 0 | 11 |
+| 3. Create a video | 8 | 11 |
 | 4. Library and home | 0 | 3 |
 | 5. Daily Picks | 0 | 4 |
 | 6. Publishing | 0 | 5 |
 | 7. Paid plans | 0 | 1 |
 | 8. Learning from results | 0 | 1 |
 | 9. Polish | 0 | 3 |
-| **All** | **7** | **39** |
+| **All** | **15** | **39** |
 
 **Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
@@ -67,12 +67,12 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F14 | Background jobs, so long steps run safely | ✅ Done for storyboards (runs inside our server; Inngest not needed on our own server) | next PR |
 | F15 | Storyboard generation, with a "Still planning" screen | ✅ Done | next PR |
 | F16 | Review storyboard: approve, edit, ask AI for changes | ⏳ Not started | |
-| F17 | Voice picker (Sarah, George for now) | ⏳ Not started | |
-| F18 | Voiceover and captions step | ⏳ Not started | |
-| F19 | File storage (Cloudflare R2) | 🙋 Needs gR's Cloudflare account | |
-| F20 | Cloud rendering (Remotion Lambda on AWS) | 🙋 Needs gR's AWS account | |
-| F21 | Render queue: fair turns, limits, stuck-render checks | ⏳ Not started | |
-| F22 | Watch and download the finished video | ⏳ Not started | |
+| F17 | Voice picker (Sarah, George for now) | ✅ Done (with a Light or Dark look) | next PR |
+| F18 | Voiceover and captions step | ✅ Done | next PR |
+| F19 | File storage | ✅ Videos are kept on the server's disk for now; cloud storage (S3 or R2) when we outgrow it | next PR |
+| F20 | Making the video (rendering) | ✅ Done on our own server (video maker container). Remotion Lambda can be switched in later | next PR |
+| F21 | Render queue: fair turns, limits, stuck-render checks | 🚧 One at a time, oldest first, stuck renders freed, 3 free videos enforced. Per-person turns and daily limits still to do | next PR |
+| F22 | Watch and download the finished video | ✅ Done | next PR |
 
 ### Phase 4. Library and home
 
@@ -122,6 +122,21 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F17 to F22 Idea to finished video (30 Dec 2026)
+
+**In plain words:** after the storyboard, you pick a voice (Sarah or George) and a look (Light or Dark) and press Make the video. A progress bar shows "Recording the voiceover", then "Animating the scenes". About four minutes later the video plays right on the page, with a Download MP4 button. Free accounts see how many of their 3 free videos are left; a retry after a failure doesn't use another one. Admins aren't limited.
+
+What was added
+- A video maker (`packages/remotion-root/scripts/worker.ts`) that runs as its own container on the server. It takes queued videos one at a time, voices each scene with ElevenLabs, times the visuals to the voice, renders the MP4 with Remotion, and reports progress. If it stops mid-video, that video is marked "needs a retry" within 3 minutes.
+- Videos are saved on the server's disk and streamed only to their owner (seeking works, and so does downloading).
+- The video font (Poppins) is now bundled, so renders don't depend on Google Fonts.
+- Server setup: `Dockerfile.worker`, a `worker` service in docker compose, `ELEVENLABS_API_KEY` and `GEMINI_API_KEY` secrets, and rollback covers the worker too. CI builds the worker image and checks that its Chrome renders a frame.
+
+How it was checked
+- 37 tests pass, including the queue (oldest first, only ready storyboards, nobody else's), stuck renders being freed, and the free-video limit (3 for members, none for admins).
+- End to end in a browser with real Gemini and ElevenLabs: "What causes the seasons?" became a 65-second video with George's voice in the Dark look, made in 3 minutes 49 seconds. It played in the page and supported seeking. Signed-out requests for the video got "401".
+- Both production images were built here and started: the web app reported a healthy database, and the worker connected and rendered a frame.
 
 ### F12 + F14 + F15 Idea to storyboard (30 Dec 2026)
 
@@ -222,7 +237,7 @@ How it was checked
 
 | For | What | Needed by | Cost per month |
 |---|---|---|---|
-| Server | AWS account, one EC2 t3.small in Mumbai, with a budget alert | F07 | about $20 to $25 (server, disk, public IP; estimate) |
+| Server | AWS account, one EC2 t3.medium in Mumbai (web app + video maker), with a budget alert | F07 | about $35 to $40 (server, 30 GB disk, public IP; estimate. Long busy stretches of rendering can add a little in CPU credits) |
 | Database | MongoDB Atlas account, cluster on AWS Mumbai | F08 | free (M0, 512 MB) to start |
 | Domain (optional) | yapsplain.ai or a subdomain; until then the server's IP + sslip.io works | F07 | yearly fee |
 | Sign in | Google Cloud OAuth client | F09 | free |
@@ -240,5 +255,6 @@ Already set up: Gemini API key, ElevenLabs API key (free plan; a paid plan, from
 - 21 Dec 2026: no Vercel. Self-host on our own server.
 - 30 Dec 2026: production on our own AWS server (EC2, Mumbai) with Docker and Caddy, database on MongoDB Atlas; gR wants to test once, when something real works.
 - 30 Dec 2026: 3 free videos per person, subscriptions once posting works (from about ₹999 a month), founder price for early subscribers.
+- 30 Dec 2026: videos are made on our own server (a video maker container next to the web app) instead of Remotion Lambda, so there's no extra AWS setup. The server moves from t3.small to t3.medium (about $35 to $40 a month). One video at a time, about 5 minutes each. Rendering sits behind one function (`renderVideo`, RENDERER=local), so Lambda can be switched in when demand grows. Finished videos stay on the server's disk for now.
 - 30 Dec 2026: gR chose "Daily Picks, then paid plans". Order: main app, Daily Picks, posting, paid plans, learning.
 - 21 Dec 2026: Premiere is the app's brand (see `packages/brand/tokens.json`). Videos keep their own look.

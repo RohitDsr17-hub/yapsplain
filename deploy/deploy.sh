@@ -16,9 +16,9 @@ healthy() {
 }
 
 # Keep the running image so we can go back to it
-if docker image inspect yapsplain-web:latest >/dev/null 2>&1; then
-  docker tag yapsplain-web:latest yapsplain-web:previous
-fi
+for img in yapsplain-web yapsplain-worker; do
+  if docker image inspect "$img:latest" >/dev/null 2>&1; then docker tag "$img:latest" "$img:previous"; fi
+done
 PREVIOUS_COMMIT=$(git rev-parse HEAD)
 
 git fetch --quiet origin main
@@ -46,7 +46,8 @@ echo "App logs saved on the server: $LOG"
 if docker image inspect yapsplain-web:previous >/dev/null 2>&1; then
   git reset --quiet --hard "$PREVIOUS_COMMIT"
   docker tag yapsplain-web:previous yapsplain-web:latest
-  APP_VERSION=$(git rev-parse --short HEAD) "${COMPOSE[@]}" up -d --no-build web
+  docker image inspect yapsplain-worker:previous >/dev/null 2>&1 && docker tag yapsplain-worker:previous yapsplain-worker:latest
+  APP_VERSION=$(git rev-parse --short HEAD) "${COMPOSE[@]}" up -d --no-build web worker
   healthy && echo "Rolled back to $(git rev-parse --short HEAD)" || echo "Rollback is also unhealthy"
 fi
 exit 1

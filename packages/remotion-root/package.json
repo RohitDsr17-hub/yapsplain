@@ -6,7 +6,8 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "tsx scripts/render.ts",
-    "make-video": "tsx scripts/make-video.ts"
+    "make-video": "tsx scripts/make-video.ts",
+    "worker": "tsx scripts/worker.ts"
   },
   "dependencies": {
     "@yap/components": "workspace:*",
@@ -18,6 +19,8 @@
     "@remotion/renderer": "4.0.550",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "@yap/providers": "workspace:*"
+    "@yap/providers": "workspace:*",
+    "@yap/db": "workspace:*",
+    "tsx": "^4.23.16"
   }
 }

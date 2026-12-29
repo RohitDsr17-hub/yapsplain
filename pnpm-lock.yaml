@@ -86,10 +86,13 @@ importers:
 
   packages/components:
     dependencies:
+      '@fontsource/poppins':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.1.1(react@19.1.1))(react@19.1.1)
-      '@remotion/google-fonts':
+      '@remotion/fonts':
         specifier: 4.0.550
         version: 4.0.550(react-dom@19.1.1(react@19.1.1))(react@19.1.1)
       '@yap/scene-schema':
@@ -143,6 +146,9 @@ importers:
       '@yap/components':
         specifier: workspace:*
         version: link:../components
+      '@yap/db':
+        specifier: workspace:*
+        version: link:../db
       '@yap/providers':
         specifier: workspace:*
         version: link:../providers
@@ -161,6 +167,9 @@ importers:
       remotion:
         specifier: 4.0.550
         version: 4.0.550(react-dom@19.1.1(react@19.1.1))(react@19.1.1)
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
 
   packages/scene-schema:
     dependencies:
@@ -437,6 +446,9 @@ packages:
 
   '@fontsource/anton@6.0.1':
     resolution: {integrity: sha512-Q4ARCWar+8SAZU9pR9jDArUT/jvcDAvuZdZc9BcHxGLscmwXAFpMdpivMuQ9eA/sFTdXKPLs6mbZA3HGMhDrcA==}
+
+  '@fontsource/poppins@6.0.0':
+    resolution: {integrity: sha512-H1aENz9cCd0b5L5S/wFGo7/kyFzX0JpJ4jwjw3xpVstzbIKjnpgZ4oRmVx0ALn57+0OvrHq+0zf4e14ZiCO9TA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -817,8 +829,8 @@ packages:
   '@remotion/elevenlabs@4.0.550':
     resolution: {integrity: sha512-td+gxxj90c1skfT5QpmryYaA9kdwPoetLPyRuZjCb0L//Ugs9gJW7exB793aochLLyChbH4zXvncLRNoF1Ev/A==}
 
-  '@remotion/google-fonts@4.0.550':
-    resolution: {integrity: sha512-C1V74zsaWwzDRDkXY7oOMCFf8Yyg6/I3Wy6xAFNElaeFVPnfd4IU4u44EFrmyNxIvFtHFp1/ZrLV4h9NWxpc9A==}
+  '@remotion/fonts@4.0.550':
+    resolution: {integrity: sha512-WTtUzwFFuxlg5cZ2cltCqJ8T/K4kz157+jpAt6xND2Q0pvpyaTjR+PvrsuesySkFkG0J4RMi02TbJUukGpDMhA==}
 
   '@remotion/licensing@4.0.550':
     resolution: {integrity: sha512-PoXiUnB7bCYN0LMCY8PP4D9njCETAYLP9uBiSVQN+UR5CQUBq2BSdf1EwW9Nn1Q1AE2V0/N4DmoWxHjgTai62A==}
@@ -2631,6 +2643,8 @@ snapshots:
 
   '@fontsource/anton@6.0.1': {}
 
+  '@fontsource/poppins@6.0.0': {}
+
   '@img/colour@1.1.0':
     optional: true
 
@@ -2991,7 +3005,7 @@ snapshots:
       '@remotion/captions': 4.0.550
       zod: 4.6.7
 
-  '@remotion/google-fonts@4.0.550(react-dom@19.1.1(react@19.1.1))(react@19.1.1)':
+  '@remotion/fonts@4.0.550(react-dom@19.1.1(react@19.1.1))(react@19.1.1)':
     dependencies:
       remotion: 4.0.550(react-dom@19.1.1(react@19.1.1))(react@19.1.1)
     transitivePeerDependencies:

@@ -8,10 +8,16 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/brand/package.json packages/brand/
 COPY packages/db/package.json packages/db/
+COPY packages/providers/package.json packages/providers/
+COPY packages/scene-schema/package.json packages/scene-schema/
+COPY packages/timing/package.json packages/timing/
 RUN pnpm install --frozen-lockfile --filter @yap/web...
 COPY tsconfig.json ./
 COPY packages/brand packages/brand
 COPY packages/db packages/db
+COPY packages/providers packages/providers
+COPY packages/scene-schema packages/scene-schema
+COPY packages/timing packages/timing
 COPY apps/web apps/web
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @yap/web build

@@ -1,8 +1,17 @@
-import { loadFont } from "@remotion/google-fonts/Poppins";
+import { loadFont } from "@remotion/fonts";
 import type { ThemeName } from "@yap/scene-schema";
 import { Easing } from "remotion";
+import poppins500 from "@fontsource/poppins/files/poppins-latin-500-normal.woff2";
+import poppins600 from "@fontsource/poppins/files/poppins-latin-600-normal.woff2";
+import poppins700 from "@fontsource/poppins/files/poppins-latin-700-normal.woff2";
+import poppins800 from "@fontsource/poppins/files/poppins-latin-800-normal.woff2";
 
-const { fontFamily } = loadFont("normal", { weights: ["500", "600", "700", "800"], subsets: ["latin"] });
+// Poppins is bundled with the videos (not fetched from Google at render time), so a render
+// never fails or changes look because a font server is slow or unreachable.
+const fontFamily = "Poppins";
+for (const [weight, url] of [["500", poppins500], ["600", poppins600], ["700", poppins700], ["800", poppins800]] as const) {
+  void loadFont({ family: fontFamily, url, weight });
+}
 
 export interface Theme {
   name: ThemeName;

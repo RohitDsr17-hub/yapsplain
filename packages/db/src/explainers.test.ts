@@ -55,3 +55,56 @@ describe.skipIf(!url)("explainers (real MongoDB)", () => {
     expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status).toBe("planFailed");
   });
 });
+
+describe.skipIf(!url)("video queue (real MongoDB)", () => {
+  let db: Db;
+  const dbName = `yap_queue_${Date.now()}`;
+  const me = { workspaceId: new ObjectId(), userId: new ObjectId() };
+  beforeAll(async () => {
+    db = (await getClient(url)).db(dbName);
+    await ensureDatabase(db);
+  });
+  afterAll(async () => {
+    await db.dropDatabase();
+    await closeClient();
+  });
+
+  it("queues only ready storyboards, oldest first, and finishes", async () => {
+    const { queueVideo, claimNextVideo, finishRender, reportRender } = await import("./explainers");
+    const a = await createExplainer(db, me, "First idea about rainbows and light");
+    expect(await queueVideo(db, me.workspaceId, a._id, { voice: "sarah", theme: "light" })).toBe(false); // still planning
+    await savePlan(db, a._id, { plan: {}, attempts: 1 });
+    const b = await createExplainer(db, me, "Second idea about magnets and poles");
+    await savePlan(db, b._id, { plan: {}, attempts: 1 });
+    expect(await queueVideo(db, new ObjectId(), a._id, { voice: "sarah", theme: "light" })).toBe(false); // someone else's
+    expect(await queueVideo(db, me.workspaceId, a._id, { voice: "george", theme: "dark" }, new Date(1000))).toBe(true);
+    expect(await queueVideo(db, me.workspaceId, b._id, { voice: "sarah", theme: "light" }, new Date(2000))).toBe(true);
+    expect(await queueVideo(db, me.workspaceId, a._id, { voice: "sarah", theme: "light" })).toBe(false); // already queued
+    const job = await claimNextVideo(db);
+    expect(job?._id.equals(a._id)).toBe(true);
+    await reportRender(db, a._id, "Animating", 0.5);
+    await finishRender(db, a._id, { file: "x/video.mp4", seconds: 70 });
+    expect(await getExplainer(db, me.workspaceId, a._id.toHexString())).toMatchObject({ status: "videoReady", videoSeconds: 70, voice: "george" });
+  });
+
+  it("frees renders whose worker stopped", async () => {
+    const { claimNextVideo, failStaleRenders } = await import("./explainers");
+    const job = await claimNextVideo(db, new Date(Date.now() - 10 * 60_000));
+    expect(job).not.toBeNull();
+    expect(await failStaleRenders(db)).toBe(1);
+  });
+
+  it("free videos run out after the limit, admins are never limited", async () => {
+    const { useFreeVideo, refundFreeVideo } = await import("./people");
+    const users = db.collection("users");
+    const free = new ObjectId(), admin = new ObjectId();
+    await users.insertMany([
+      { _id: free, email: "f@x.com", role: "member", plan: "free", freeVideosUsed: 0 },
+      { _id: admin, email: "a@x.com", role: "admin", plan: "free", freeVideosUsed: 0 },
+    ]);
+    expect([await useFreeVideo(db, free), await useFreeVideo(db, free), await useFreeVideo(db, free), await useFreeVideo(db, free)]).toEqual([true, true, true, false]);
+    await refundFreeVideo(db, free);
+    expect(await useFreeVideo(db, free)).toBe(true);
+    for (let i = 0; i < 5; i++) expect(await useFreeVideo(db, admin)).toBe(true);
+  });
+});

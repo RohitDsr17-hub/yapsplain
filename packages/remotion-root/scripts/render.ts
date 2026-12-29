@@ -13,7 +13,8 @@ import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { RenderInput, ScenePlan, checkPlan } from "@yap/scene-schema";
 import { buildPreviewInput } from "@yap/timing";
-import { LIBRARY_VERSION } from "@yap/components";
+// Only the version: the components themselves load fonts and only run inside the renderer.
+import { LIBRARY_VERSION } from "@yap/components/src/version";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
