@@ -36,6 +36,7 @@ In the repo: **Settings > Secrets and variables > Actions > New repository secre
 - `MONGODB_URI`: the Atlas connection string
 - `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`: from step 3
 - `ADMIN_EMAIL`: your own Google email; you become the first admin and can invite others
+- `GEMINI_API_KEY`: the same Gemini key you saved in Project settings (from https://aistudio.google.com/apikey)
 
 Then **Actions > Deploy > Run workflow**. When it finishes, the app is live at `https://<elastic-ip-with-dashes>.sslip.io` (for example `https://13-233-10-20.sslip.io`). Later, a domain such as `app.yapsplain.ai` can point at the IP; save it as the `SITE_ADDRESS` secret.
 

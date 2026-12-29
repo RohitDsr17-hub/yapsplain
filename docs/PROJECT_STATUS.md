@@ -62,10 +62,10 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 
 | # | Feature | Status | Proof |
 |---|---|---|---|
-| F12 | New idea screen (type your idea) | ⏳ Not started | |
+| F12 | New idea screen (type your idea) | ✅ Done | next PR |
 | F13 | Speak your idea (speech to text) | ⏳ Not started | |
-| F14 | Background jobs (Inngest), so long steps run safely | ⏳ Not started | |
-| F15 | Storyboard generation, with a "Still planning" screen | ⏳ Not started | |
+| F14 | Background jobs, so long steps run safely | ✅ Done for storyboards (runs inside our server; Inngest not needed on our own server) | next PR |
+| F15 | Storyboard generation, with a "Still planning" screen | ✅ Done | next PR |
 | F16 | Review storyboard: approve, edit, ask AI for changes | ⏳ Not started | |
 | F17 | Voice picker (Sarah, George for now) | ⏳ Not started | |
 | F18 | Voiceover and captions step | ⏳ Not started | |
@@ -122,6 +122,20 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F12 + F14 + F15 Idea to storyboard (30 Dec 2026)
+
+**In plain words:** you type an idea (or tap an example), press Make the storyboard, and watch a "Still planning" screen. About a minute later the storyboard appears: every scene's narration, the words that will be on screen, and "Double-check" notes on facts a teacher should verify. If the AI is busy, you get a plain message and a Try again button. Your explainers are listed under Explainers, and nobody else can see them.
+
+What was added
+- `explainers` collection: idea, title, status (planning, needs a retry, ready), storyboard, always tied to one workspace.
+- Storyboards run in the background inside the web server. If the server restarts mid-way, that storyboard is marked "needs a retry" instead of hanging forever.
+- Gemini calls now have a time limit, try backup models (3.7 Flash, then 3.5 Flash) when the main one is busy, and wait and try once more if all are busy. Gemini's "schema too complex" refusal is fixed, and refused or cut-off answers get a clear message. This includes the fix from PR #1.
+- The ElevenLabs voice call retries busy answers and dropped connections.
+
+How it was checked
+- 34 tests pass, including real-database tests showing that another workspace can't see your explainer, and that planning, failing, retrying and finishing all work.
+- End to end in a browser with the real Gemini: "What causes the seasons?" gave a 7-scene, about 68-second storyboard in 36 seconds. An earlier run while Gemini was overloaded showed the "AI is busy" message and Try again button.
 
 ### F09 Sign in with Google (PR #6, 30 Dec 2026)
 

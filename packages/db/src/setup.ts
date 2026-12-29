@@ -24,6 +24,10 @@ export const COLLECTIONS: Record<string, IndexDescription[]> = {
     { key: { expiresAt: 1 }, name: "expiresAt_ttl", expireAfterSeconds: 0 },
   ],
   appSettings: [],
+  explainers: [
+    { key: { workspaceId: 1, createdAt: -1 }, name: "workspace_recent" },
+    { key: { status: 1, planStartedAt: 1 }, name: "status_planStarted" },
+  ],
 };
 
 export interface SetupReport {

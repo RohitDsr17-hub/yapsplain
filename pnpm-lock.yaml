@@ -38,6 +38,12 @@ importers:
       '@yap/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@yap/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+      '@yap/scene-schema':
+        specifier: workspace:*
+        version: link:../../packages/scene-schema
       geist:
         specifier: ^1.10.0
         version: 1.10.0(next@16.5.3(@types/node@22.20.8)(react-dom@19.1.1(react@19.1.1))(react@19.1.1))

@@ -1,6 +1,21 @@
 import type { ScenePlan } from "@yap/scene-schema";
 import { alignmentToWords, type CharAlignment, type SceneVoice } from "@yap/timing";
 
+/** Retry busy (429/5xx) answers and dropped connections with growing waits: 2, 4, 8 s. */
+async function fetchWithRetry(url: string, init: RequestInit, tries = 4): Promise<Response> {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(120_000) });
+      if (res.ok || i >= tries || ![429, 500, 502, 503, 504].includes(res.status)) return res;
+      console.warn(`[elevenlabs] answered ${res.status}, retrying`);
+    } catch (e) {
+      if (i >= tries) throw e;
+      console.warn(`[elevenlabs] ${(e as Error).message}, retrying`);
+    }
+    await new Promise((r) => setTimeout(r, 2 ** i * 1000));
+  }
+}
+
 export const ELEVEN_MODEL = process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2";
 const API = "https://api.elevenlabs.io/v1";
 
@@ -23,7 +38,7 @@ export async function voiceScene(opts: {
 }): Promise<{ audio: Buffer; alignment: CharAlignment }> {
   const apiKey = opts.apiKey ?? process.env.ELEVENLABS_API_KEY;
   if (!apiKey) throw new Error("ELEVENLABS_API_KEY is not set");
-  const res = await fetch(`${API}/text-to-speech/${opts.voiceId}/with-timestamps?output_format=mp3_44100_128`, {
+  const res = await fetchWithRetry(`${API}/text-to-speech/${opts.voiceId}/with-timestamps?output_format=mp3_44100_128`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "xi-api-key": apiKey },
     body: JSON.stringify({
