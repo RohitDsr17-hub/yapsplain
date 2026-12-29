@@ -25,4 +25,4 @@ if [ ! -d /opt/yapsplain ]; then
   cp /opt/yapsplain/deploy/.env.example /opt/yapsplain/deploy/.env
   chown -R ubuntu:ubuntu /opt/yapsplain
 fi
-echo "Server ready. Fill in /opt/yapsplain/deploy/.env, then run deploy/deploy.sh"
+echo "Server ready. GitHub Actions writes deploy/.env and deploys on the next run."

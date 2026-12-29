@@ -1,7 +1,12 @@
 name: Deploy
 
-# Every merge to main goes live on our server. Needs repository secrets DEPLOY_HOST (server IP)
-# and DEPLOY_SSH_KEY (private key of the server's key pair). Until they exist, this job is skipped.
+# Every merge to main goes live on our server.
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST     the server's public IP (Elastic IP)
+#   DEPLOY_SSH_KEY  the whole .pem file of the server's key pair
+#   MONGODB_URI     the MongoDB Atlas connection string
+#   SITE_ADDRESS    optional: the domain; defaults to <ip-with-dashes>.sslip.io
+# Until DEPLOY_HOST exists, this job is skipped.
 on:
   push:
     branches: [main]
@@ -17,13 +22,29 @@ jobs:
         id: cfg
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
-        run: echo "ready=$([ -n "$HOST" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          SITE: ${{ secrets.SITE_ADDRESS }}
+        run: |
+          if [ -z "$HOST" ]; then echo "ready=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+          echo "site=${SITE:-$(echo "$HOST" | tr . -).sslip.io}" >> "$GITHUB_OUTPUT"
       - name: Deploy to server
         if: steps.cfg.outputs.ready == 'yes'
         uses: appleboy/ssh-action@v1
+        env:
+          SITE_ADDRESS: ${{ steps.cfg.outputs.site }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ubuntu
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: SITE_ADDRESS,MONGODB_URI
           command_timeout: 20m
-          script: bash /opt/yapsplain/deploy/deploy.sh
+          script: |
+            set -e
+            cd /opt/yapsplain
+            umask 077
+            printf 'SITE_ADDRESS=%s\nMONGODB_URI=%s\nMONGODB_DB=yapsplain\n' "$SITE_ADDRESS" "$MONGODB_URI" > deploy/.env
+            bash deploy/deploy.sh
+      - name: Live address
+        if: steps.cfg.outputs.ready == 'yes'
+        run: echo "Live at https://${{ steps.cfg.outputs.site }}"

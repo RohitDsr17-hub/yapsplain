@@ -1,0 +1,34 @@
+# Putting Yapsplain.ai on our own server
+
+One-time setup, about 20 minutes, all in a browser. After it, every merge to `main` goes live by itself.
+
+## 1. Database: MongoDB Atlas (free)
+1. Sign up at https://www.mongodb.com/cloud/atlas/register (Continue with Google).
+2. Create a cluster: **Free (M0)**, provider **AWS**, region **Mumbai (ap-south-1)**, name `yapsplain`.
+3. Create a database user (username `yapsplain`, let Atlas generate a password, keep it).
+4. **Network Access > Add IP Address > Allow access from anywhere** (we narrow it to the server's IP later).
+5. **Connect > Drivers**: copy the connection string and put the password into it. This is `MONGODB_URI`. The same string opens the database in MongoDB Compass.
+
+## 2. Server: AWS EC2 (about $20 to $25 a month)
+1. Create an AWS account at https://aws.amazon.com and add a budget alert (Billing > Budgets, e.g. $30 a month).
+2. Switch the region (top right) to **Asia Pacific (Mumbai)**.
+3. EC2 > **Launch instance**:
+   - Name `yapsplain`, image **Ubuntu Server 24.04 LTS**, type **t3.small**.
+   - Key pair: **Create new key pair**, name `yapsplain`, type RSA, format `.pem`. It downloads; keep it safe.
+   - Network: allow **SSH**, **HTTPS** and **HTTP** from the internet.
+   - Storage: **20 GB**.
+   - Advanced details > **User data**: paste the whole of `deploy/server-setup.sh`.
+   - Launch.
+4. EC2 > **Elastic IPs > Allocate**, then **Associate** it with the `yapsplain` instance. This IP is the server's permanent address.
+
+## 3. Connect GitHub to the server
+In the repo: **Settings > Secrets and variables > Actions > New repository secret**, add:
+- `DEPLOY_HOST`: the Elastic IP
+- `DEPLOY_SSH_KEY`: open the `.pem` file in a text editor and paste all of it
+- `MONGODB_URI`: the Atlas connection string
+
+Then **Actions > Deploy > Run workflow**. When it finishes, the app is live at `https://<elastic-ip-with-dashes>.sslip.io` (for example `https://13-233-10-20.sslip.io`). Later, a domain such as `app.yapsplain.ai` can point at the IP; save it as the `SITE_ADDRESS` secret.
+
+## Checking it
+- `https://<address>/api/health` should show `"ok": true` and `"database": {"status": "ok"}`.
+- Each deploy's log is under the repo's **Actions** tab.
