@@ -134,7 +134,7 @@ What was added
 - Server setup: `Dockerfile.worker`, a `worker` service in docker compose, `ELEVENLABS_API_KEY` and `GEMINI_API_KEY` secrets, and rollback covers the worker too. CI builds the worker image and checks that its Chrome renders a frame.
 
 How it was checked
-- 37 tests pass, including the queue (oldest first, only ready storyboards, nobody else's), stuck renders being freed, and the free-video limit (3 for members, none for admins).
+- 41 tests pass, including the queue (oldest first, only ready storyboards, nobody else's), stuck renders being freed, and the free-video limit (3 for members, none for admins).
 - End to end in a browser with real Gemini and ElevenLabs: "What causes the seasons?" became a 65-second video with George's voice in the Dark look, made in 3 minutes 49 seconds. It played in the page and supported seeking. Signed-out requests for the video got "401".
 - Both production images were built here and started: the web app reported a healthy database, and the worker connected and rendered a frame.
 
