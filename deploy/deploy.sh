@@ -24,7 +24,14 @@ PREVIOUS_COMMIT=$(git rev-parse HEAD)
 git fetch --quiet origin main
 git reset --quiet --hard "${1:-origin/main}"
 export APP_VERSION=$(git rev-parse --short HEAD)
-"${COMPOSE[@]}" up -d --build --remove-orphans
+LOG=/opt/yapsplain/deploy/last-failed-deploy.log
+if ! "${COMPOSE[@]}" up -d --build --remove-orphans > /tmp/yapsplain-build.log 2>&1; then
+  # Build failed: the old app is still running, so put the checkout back to match it.
+  cp /tmp/yapsplain-build.log "$LOG"
+  git reset --quiet --hard "$PREVIOUS_COMMIT"
+  echo "Build of $APP_VERSION failed; the previous version keeps running. Details on the server: $LOG"
+  exit 1
+fi
 
 if healthy; then
   docker image prune -f >/dev/null
@@ -33,7 +40,9 @@ if healthy; then
 fi
 
 echo "Version $APP_VERSION failed its health check. Rolling back."
-"${COMPOSE[@]}" logs --tail 50 web || true
+# App logs can hold private details and Actions logs are public, so keep them on the server.
+"${COMPOSE[@]}" logs --tail 200 web > "$LOG" 2>&1 || true
+echo "App logs saved on the server: $LOG"
 if docker image inspect yapsplain-web:previous >/dev/null 2>&1; then
   git reset --quiet --hard "$PREVIOUS_COMMIT"
   docker tag yapsplain-web:previous yapsplain-web:latest
