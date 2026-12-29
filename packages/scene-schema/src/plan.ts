@@ -67,6 +67,9 @@ export const estimateSeconds = (plan: ScenePlan) =>
  * The deeper rules the provider's JSON schema can't express. Returns a list of
  * human-readable problems (empty = valid). These are appended to the retry prompt.
  */
+/** Cue actions that apply to the whole scene, not to one item, so they take no target. */
+const WHOLE_SCENE_ACTIONS = new Set(["completeLoop", "showSubtitle", "start", "speedUp", "showLabel", "arrive"]);
+
 export function checkPlan(plan: ScenePlan, opts: { checkLength?: boolean } = {}): string[] {
   const problems: string[] = [];
   const ids = new Set<string>();
@@ -88,6 +91,18 @@ export function checkPlan(plan: ScenePlan, opts: { checkLength?: boolean } = {})
         );
       if (targets !== undefined && cue.target !== undefined && cue.target >= targets)
         problems.push(`Scene "${scene.id}": cue target ${cue.target} but only ${targets} items (0-based).`);
+      // Actions on one item need to say which item, or every item animates at once.
+      if (targets !== undefined && !WHOLE_SCENE_ACTIONS.has(cue.action) && cue.target === undefined)
+        problems.push(`Scene "${scene.id}": cue "${cue.action}" on "${cue.onWord}" needs a target (0 to ${targets - 1}).`);
+    }
+    // Every item must be revealed exactly once, in its own moment.
+    const reveal = spec.cueActions.find((a) => a.startsWith("reveal"));
+    if (reveal && targets !== undefined) {
+      for (let i = 0; i < targets; i++) {
+        const n = scene.cues.filter((c) => c.action === reveal && c.target === i).length;
+        if (n === 0) problems.push(`Scene "${scene.id}": item ${i} has no "${reveal}" cue; add one on the word that introduces it.`);
+        else if (n > 1) problems.push(`Scene "${scene.id}": item ${i} has ${n} "${reveal}" cues; use exactly one.`);
+      }
     }
     if (scene.component === "KeywordHighlight") {
       const phrase = wordsOf(scene.props.phrase);
@@ -100,6 +115,10 @@ export function checkPlan(plan: ScenePlan, opts: { checkLength?: boolean } = {})
       if (new Set(pos).size !== pos.length) problems.push(`Scene "${scene.id}": two labels share a position.`);
     }
   }
+  const first = plan.scenes[0];
+  const last = plan.scenes[plan.scenes.length - 1];
+  if (first && first.component !== "TitleCard") problems.push(`The first scene must be a TitleCard (it is ${first.component}).`);
+  if (last && last.component !== "SummaryCard") problems.push(`The last scene must be a SummaryCard (it is ${last.component}).`);
   if (opts.checkLength !== false) {
     const secs = estimateSeconds(plan);
     if (secs < MIN_SECONDS - 5 || secs > MAX_SECONDS + 5)

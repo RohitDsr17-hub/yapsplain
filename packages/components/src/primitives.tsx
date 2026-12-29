@@ -189,14 +189,54 @@ export const Captions: React.FC<{ phrases: CaptionPhrase[] }> = ({ phrases }) =>
 };
 
 /** A rounded label chip. */
-export const Chip: React.FC<{ text: string; icon?: IconName; tone?: Tone; style?: React.CSSProperties; size?: number }> = ({
-  text,
-  icon,
-  tone = "neutral",
-  style,
-  size = 40,
-}) => {
+/** How many lines `text` wraps to at `charsPerLine` (greedy by words; a long word takes its own lines). */
+export function wrapLines(text: string, charsPerLine: number): number {
+  const max = Math.max(1, charsPerLine);
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const len = word.length;
+    if (used === 0) {
+      lines += Math.floor((len - 1) / max);
+      used = ((len - 1) % max) + 1;
+    } else if (used + 1 + len <= max) {
+      used += 1 + len;
+    } else {
+      lines += 1 + Math.floor((len - 1) / max);
+      used = ((len - 1) % max) + 1;
+    }
+  }
+  return lines;
+}
+
+/** Largest font size (from `base` down to `min`) at which `text` fits `width` px in `maxLines`
+ *  lines. Character width is estimated from the font size (Poppins bold is about 0.6 em wide),
+ *  so text never runs off the frame however close it is to the schema's length limits. */
+export function fitFontSize(
+  text: string,
+  { width, maxLines, base, min, charEm = 0.6 }: { width: number; maxLines: number; base: number; min: number; charEm?: number },
+): number {
+  for (let size = base; size > min; size -= 1) {
+    if (wrapLines(text, Math.floor(width / (size * charEm))) <= maxLines) return size;
+  }
+  return min;
+}
+
+export const Chip: React.FC<{
+  text: string;
+  icon?: IconName;
+  tone?: Tone;
+  style?: React.CSSProperties;
+  size?: number;
+  /** When set, the chip wraps to at most 2 lines inside this width and shrinks its text to fit. */
+  maxWidth?: number;
+}> = ({ text, icon, tone = "neutral", style, size: baseSize = 40, maxWidth }) => {
   const t = useTheme();
+  const padX = icon ? 14 + 30 + 14 : 60;
+  const size = maxWidth
+    ? fitFontSize(text, { width: maxWidth - padX - (icon ? baseSize * 1.6 : 0) - 6, maxLines: 2, base: baseSize, min: Math.round(baseSize * 0.7) })
+    : baseSize;
+  const wraps = !!maxWidth && wrapLines(text, Math.floor((maxWidth - padX - (icon ? size * 1.6 : 0) - 6) / (size * 0.6))) > 1;
   return (
     <div
       style={{
@@ -205,19 +245,22 @@ export const Chip: React.FC<{ text: string; icon?: IconName; tone?: Tone; style?
         gap: 14,
         background: t.surface,
         border: `3px solid ${tone === "accent" ? t.accent : tone === "primary" ? t.primary : t.line}`,
-        borderRadius: 999,
+        borderRadius: wraps ? 32 : 999,
         padding: icon ? "12px 30px 12px 14px" : "14px 30px",
+        maxWidth,
+        boxSizing: "border-box",
+        lineHeight: 1.15,
         boxShadow: t.shadow,
         fontFamily: t.font,
         fontSize: size,
         fontWeight: 700,
         color: t.ink,
-        whiteSpace: "nowrap",
+        whiteSpace: maxWidth ? "normal" : "nowrap",
         ...style,
       }}
     >
-      {icon && <IconBadge name={icon} size={size * 1.6} tone={tone === "neutral" ? "primary" : tone} />}
-      {text}
+      {icon && <IconBadge name={icon} size={size * 1.6} tone={tone === "neutral" ? "primary" : tone} style={{ flexShrink: 0 }} />}
+      <span>{text}</span>
     </div>
   );
 };

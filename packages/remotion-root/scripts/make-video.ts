@@ -59,10 +59,14 @@ for (const [i, scene] of plan.scenes.entries()) {
   const mp3 = path.join(dir, "public/voice", `${scene.id}.mp3`);
   const alignFile = path.join(dir, "alignment", `${scene.id}.json`);
   let alignment: CharAlignment;
-  if (values["reuse-voice"] && fs.existsSync(mp3) && fs.existsSync(alignFile)) {
-    alignment = JSON.parse(fs.readFileSync(alignFile, "utf8")).alignment;
-    const saved = JSON.parse(fs.readFileSync(alignFile, "utf8")).text;
-    if (saved !== scene.narration) throw new Error(`Narration of ${scene.id} changed; run without --reuse-voice`);
+  // A saved voice is reused only if it was made from the same narration, voice and speed.
+  const saved = values["reuse-voice"] && fs.existsSync(mp3) && fs.existsSync(alignFile)
+    ? JSON.parse(fs.readFileSync(alignFile, "utf8"))
+    : null;
+  const sameVoice = saved && saved.text === scene.narration && saved.voiceId === values.voice && Number(saved.speed) === Number(values.speed);
+  if (saved && !sameVoice) console.log(`Scene ${scene.id}: narration, voice or speed changed, so it is voiced again.`);
+  if (sameVoice) {
+    alignment = saved.alignment;
   } else {
     const r = await voiceScene({
       text: scene.narration,
@@ -72,7 +76,10 @@ for (const [i, scene] of plan.scenes.entries()) {
       speed: Number(values.speed),
     });
     fs.writeFileSync(mp3, r.audio);
-    fs.writeFileSync(alignFile, JSON.stringify({ text: scene.narration, alignment: r.alignment }));
+    fs.writeFileSync(
+      alignFile,
+      JSON.stringify({ text: scene.narration, voiceId: values.voice, speed: Number(values.speed), alignment: r.alignment }),
+    );
     alignment = r.alignment;
     chars += scene.narration.length;
   }
