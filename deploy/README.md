@@ -21,11 +21,21 @@ One-time setup, about 20 minutes, all in a browser. After it, every merge to `ma
    - Launch.
 4. EC2 > **Elastic IPs > Allocate**, then **Associate** it with the `yapsplain` instance. This IP is the server's permanent address.
 
-## 3. Connect GitHub to the server
+## 3. Google sign-in (free)
+1. https://console.cloud.google.com > create a project `yapsplain`.
+2. **APIs & Services > OAuth consent screen**: External, app name Yapsplain.ai, your email as support and developer contact. Then **Publish app** (in "Testing", sign-ins expire after 7 days).
+3. **Credentials > Create credentials > OAuth client ID**: type **Web application**. Authorized redirect URIs:
+   - `https://<elastic-ip-with-dashes>.sslip.io/api/auth/callback/google`
+   - `http://localhost:3000/api/auth/callback/google` (for running it on a laptop)
+4. Keep the **Client ID** and **Client secret** for the next step.
+
+## 4. Connect GitHub to the server
 In the repo: **Settings > Secrets and variables > Actions > New repository secret**, add:
 - `DEPLOY_HOST`: the Elastic IP
 - `DEPLOY_SSH_KEY`: open the `.pem` file in a text editor and paste all of it
 - `MONGODB_URI`: the Atlas connection string
+- `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`: from step 3
+- `ADMIN_EMAIL`: your own Google email; you become the first admin and can invite others
 
 Then **Actions > Deploy > Run workflow**. When it finishes, the app is live at `https://<elastic-ip-with-dashes>.sslip.io` (for example `https://13-233-10-20.sslip.io`). Later, a domain such as `app.yapsplain.ai` can point at the IP; save it as the `SITE_ADDRESS` secret.
 

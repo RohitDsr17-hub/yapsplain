@@ -10,7 +10,7 @@ const iconButton =
 
 /** Phone: logo and profile. Laptop: New video, theme and profile.
  *  Search and notifications are added with the features that make them work (F23, F31). */
-export function TopBar() {
+export function TopBar({ name, image }: { name: string; image: string | null }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-ground/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-5 sm:px-8 lg:px-10">
@@ -28,8 +28,14 @@ export function TopBar() {
           <div className="hidden lg:block">
             <ThemeToggle compact />
           </div>
-          <Link href="/settings" aria-label="Your profile and settings" className={iconButton}>
-            <UserCircle size={26} />
+          <Link href="/settings" aria-label={`${name}: profile and settings`} className={iconButton}>
+            {image ? (
+              // Google profile photo; small and already sized by Google, so a plain img is fine.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={image} alt="" width={30} height={30} referrerPolicy="no-referrer" className="size-[30px] rounded-full" />
+            ) : (
+              <UserCircle size={26} />
+            )}
           </Link>
         </div>
       </div>

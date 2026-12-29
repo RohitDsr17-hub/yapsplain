@@ -11,7 +11,8 @@
     "dev": "pnpm --filter @yap/web dev",
     "build:web": "pnpm --filter @yap/web build",
     "brand:css": "pnpm --filter @yap/brand build:css",
-    "db:setup": "pnpm --filter @yap/db db-setup"
+    "db:setup": "pnpm --filter @yap/db db-setup",
+    "db:dev-session": "pnpm --filter @yap/db dev-session"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

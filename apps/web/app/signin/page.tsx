@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { auth, googleConfigured, signIn } from "@/auth";
+
+export const metadata: Metadata = { title: "Sign in · Yapsplain.ai" };
+
+const ERRORS: Record<string, string> = {
+  notInvited: "This Google account isn't invited yet. Ask your admin for an invite.",
+  removed: "This account no longer has access. Ask your admin if that's a mistake.",
+  AccessDenied: "This Google account isn't invited yet. Ask your admin for an invite.",
+  Configuration: "Sign-in isn't working on the server right now. Try again in a minute.",
+};
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; callbackUrl?: string }> }) {
+  const { error, callbackUrl } = await searchParams;
+  if (await auth()) redirect("/");
+  const message = error ? (ERRORS[error] ?? "Sign-in didn't work. Please try again.") : null;
+  const ready = googleConfigured();
+
+  async function continueWithGoogle() {
+    "use server";
+    await signIn("google", { redirectTo: callbackUrl?.startsWith("/") ? callbackUrl : "/" });
+  }
+
+  return (
+    <main className="grid min-h-dvh lg:grid-cols-2">
+      {/* Poster panel: always dark, like a cinema screen. Short banner on phone. */}
+      <section
+        aria-hidden
+        className="relative flex h-56 items-end overflow-hidden bg-poster px-6 pb-6 text-poster-ink sm:h-72 lg:h-auto lg:px-12 lg:pb-12 lg:[clip-path:polygon(0_0,100%_0,92%_100%,0_100%)]"
+      >
+        <svg viewBox="0 0 400 400" className="absolute -right-10 top-1/2 w-[340px] -translate-y-1/2 opacity-90 lg:right-10 lg:w-[460px]">
+          <circle cx="200" cy="200" r="150" fill="none" stroke="#2A2A2E" strokeWidth="2" strokeDasharray="4 10" />
+          <circle cx="200" cy="200" r="90" fill="none" stroke="#2A2A2E" strokeWidth="2" />
+          <circle cx="200" cy="200" r="42" fill="#FF5B1F" />
+          <circle cx="350" cy="200" r="16" fill="#22D3EE" />
+          <circle cx="137" cy="137" r="10" fill="#F5F3EF" />
+        </svg>
+        <div className="relative">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#22D3EE]">Now playing · Ep. 214</p>
+          <p className="mt-2 font-display text-4xl uppercase leading-none lg:text-6xl">Why planets orbit</p>
+        </div>
+      </section>
+
+      <section className="flex flex-col justify-between px-5 pt-8 pb-[max(env(safe-area-inset-bottom),24px)] sm:px-8 lg:justify-center lg:px-16">
+        <div className="mx-auto w-full max-w-md">
+          <p className="font-display text-2xl uppercase tracking-wide">
+            Yapsplain<span className="text-primary">.ai</span>
+          </p>
+          <h1 className="mt-10 font-display text-[clamp(44px,7vw,64px)] uppercase leading-[0.95]">Welcome back.</h1>
+          <p className="mt-4 text-muted">Yapsplain is invite-only for now.</p>
+
+          {message && (
+            <p role="alert" className="mt-6 rounded-md border border-danger bg-surface px-4 py-3 text-[15px] text-ink">
+              {message}
+            </p>
+          )}
+          {!ready && (
+            <p className="mt-6 rounded-md border border-warning bg-surface px-4 py-3 text-[15px] text-ink">
+              Google sign-in isn&apos;t set up on this server yet.
+            </p>
+          )}
+        </div>
+
+        <form action={continueWithGoogle} className="mx-auto mt-10 w-full max-w-md">
+          <button
+            type="submit"
+            disabled={!ready}
+            className="flex h-13 w-full items-center justify-center gap-3 rounded-lg bg-primary text-[15px] font-bold uppercase tracking-[0.02em] text-on-primary transition-opacity duration-[120ms] ease-premiere hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 lg:h-12"
+          >
+            <svg aria-hidden width="20" height="20" viewBox="0 0 48 48">
+              <path fill="currentColor" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z" />
+            </svg>
+            Continue with Google
+          </button>
+          <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
+            We only use your name, email and photo to sign you in.
+          </p>
+        </form>
+      </section>
+    </main>
+  );
+}

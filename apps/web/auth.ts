@@ -1,0 +1,37 @@
+import NextAuth, { type DefaultSession } from "next-auth";
+import Google from "next-auth/providers/google";
+import { canSignIn, getDb } from "@yap/db";
+import { mongoAdapter, type AppUser } from "@/lib/auth-adapter";
+
+declare module "next-auth" {
+  interface Session {
+    user: { id: string; role: "admin" | "member"; workspaceId: string } & DefaultSession["user"];
+  }
+}
+
+/** Is Google sign-in configured on this server? */
+export const googleConfigured = () => Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  adapter: mongoAdapter(),
+  providers: [Google],
+  session: { strategy: "database", maxAge: 30 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
+  pages: { signIn: "/signin", error: "/signin" },
+  trustHost: true,
+  callbacks: {
+    // Invite-only: anyone else gets sent back to /signin with an explanation.
+    async signIn({ user, profile }) {
+      const email = (profile?.email ?? user.email ?? "").toString();
+      if (!email || profile?.email_verified === false) return "/signin?error=notInvited";
+      const decision = await canSignIn(await getDb(), email);
+      return decision === "allowed" ? true : `/signin?error=${decision}`;
+    },
+    session({ session, user }) {
+      const u = user as AppUser;
+      session.user.id = u.id;
+      session.user.role = u.role;
+      session.user.workspaceId = u.workspaceId;
+      return session;
+    },
+  },
+});

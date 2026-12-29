@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { auth } from "@/auth";
 import { PagePlaceholder } from "@/components/page-placeholder";
 
 export const metadata: Metadata = { title: "Team · Yapsplain.ai" };
 
-export default function TeamPage() {
+export default async function TeamPage() {
+  if ((await auth())?.user.role !== "admin") notFound();
   return (
     <PagePlaceholder
       label="Admin"

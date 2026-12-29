@@ -23,7 +23,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | Phase | Done | Total |
 |---|---|---|
 | 1. Video engine | 3 | 4 |
-| 2. Web app foundations | 3 | 7 |
+| 2. Web app foundations | 4 | 7 |
 | 3. Create a video | 0 | 11 |
 | 4. Library and home | 0 | 3 |
 | 5. Daily Picks | 0 | 4 |
@@ -31,7 +31,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | 7. Paid plans | 0 | 1 |
 | 8. Learning from results | 0 | 1 |
 | 9. Polish | 0 | 3 |
-| **All** | **6** | **39** |
+| **All** | **7** | **39** |
 
 **Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
@@ -54,8 +54,8 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F06 | App shell: sidebar and top bar on laptop, bottom tab bar on phone, empty page for each section | ✅ Done | PR #3 |
 | F07 | Own server on AWS: Docker image, HTTPS, auto-deploy on every merge | 🙋 Built, needs gR's AWS account to go live | PR #4 |
 | F08 | Database: MongoDB connection, first 7 collections and indexes, health check | ✅ Done (connects to Atlas once gR gives the connection string) | PR #4 |
-| F09 | Sign in with Google, invite-only | 🙋 Needs a Google sign-in app | |
-| F10 | Private workspace per user (nobody sees anyone else's data) | ⏳ Not started | |
+| F09 | Sign in with Google, invite-only, private workspace created on first sign-in | ✅ Done (needs gR's Google sign-in keys to work on the server) | PR #6 |
+| F10 | Private workspace per user (nobody sees anyone else's data) | 🚧 Workspace is created at sign-in; per-workspace data rules come with the first saved data (F12) | PR #6 |
 | F11 | Admin Team screen: invite, remove, per-user limits | ⏳ Not started | |
 
 ### Phase 3. Create a video (Idea, Review storyboard, Generate)
@@ -122,6 +122,21 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F09 Sign in with Google (PR #6, 30 Dec 2026)
+
+**In plain words:** the app now has a front door. Everyone signs in with Google, and only invited people get in (plus the admin, set by `ADMIN_EMAIL`). On first sign-in, the person gets their own private workspace. Everyone else sees "This Google account isn't invited yet". Team is visible to admins only. Settings shows who is signed in and has a Sign out button.
+
+What was added
+- Auth.js (NextAuth 5) with Google, storing sign-ins in our own MongoDB collections (`users`, `authAccounts`, `sessions`) through a small adapter written to match the database design: first sign-in creates the user and their workspace together and uses up their invite; a removed person is signed out on their next click.
+- `/signin` page in the Premiere look (poster panel, Continue with Google, error messages), light and dark, phone and laptop.
+- Every app page requires sign-in. `/team` answers "not found" for non-admins.
+- `pnpm db:dev-session <email> [admin]` signs someone in without Google, for testing on a laptop.
+- The server deploy fills in the sign-in settings from GitHub secrets and makes its own session secret.
+
+How it was checked
+- 28 tests pass, including real-database tests: admin always allowed; strangers, expired and cancelled invites refused; first sign-in creates the workspace and marks the invite used; removed people refused.
+- In a browser: a signed-out visit goes to /signin; the not-invited message shows; a member sees no Team link and gets 404 on /team; an admin sees Team; Sign out works. The Google button sends the browser to Google.
 
 ### F08 Database and F07 own server (PR #4, 30 Dec 2026)
 
