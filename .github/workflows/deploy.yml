@@ -1,0 +1,29 @@
+name: Deploy
+
+# Every merge to main goes live on our server. Needs repository secrets DEPLOY_HOST (server IP)
+# and DEPLOY_SSH_KEY (private key of the server's key pair). Until they exist, this job is skipped.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deploy settings
+        id: cfg
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: echo "ready=$([ -n "$HOST" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - name: Deploy to server
+        if: steps.cfg.outputs.ready == 'yes'
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ubuntu
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          command_timeout: 20m
+          script: bash /opt/yapsplain/deploy/deploy.sh

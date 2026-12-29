@@ -2,9 +2,11 @@
 
 This file is the **source of truth** for what has been built. Every pull request that adds or changes a feature also updates this file, so the PR itself is the proof. If it is not marked Done here on `main`, it is not built.
 
-Last updated: 21 Dec 2026 (F06 App shell, F07 live website)
+Last updated: 30 Dec 2026 (F08 Database, F07 own server setup, Daily Picks and paid plans added to the plan)
 
-**Run the app:** on gR's Mac at http://localhost:3000 (`cd ~/Documents/yapsplain && git pull && pnpm dev`). No cloud hosting yet; gR decided against Vercel on 21 Dec 2026.
+**Production:** our own AWS server (Mumbai) running Docker, HTTPS by Caddy, database on a MongoDB Atlas cluster. Everything is built; it goes live as soon as gR creates the AWS and Atlas accounts (see "Accounts" below). Every merge to `main` then deploys automatically.
+
+**Run it on a laptop:** `docker run -d -p 27017:27017 mongo:8`, then `MONGODB_URI=mongodb://localhost:27017 pnpm dev` and open http://localhost:3000. Health check: http://localhost:3000/api/health.
 
 ## How we work
 
@@ -12,7 +14,7 @@ Last updated: 21 Dec 2026 (F06 App shell, F07 live website)
 2. Each feature gets its own branch and pull request.
 3. That pull request updates this file: the feature's status, what was built, and how it was checked.
 4. A feature counts as **Done** only once its pull request is merged into `main`. Because this file changes inside the same PR, `main` always tells the truth.
-5. Automatic checks (tests, type checks, web build) run on every pull request.
+5. Automatic checks (tests against a real MongoDB, type checks, web build, production Docker image) run on every pull request.
 
 Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not started · 🙋 Needs something from gR first
 
@@ -24,9 +26,14 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | 2. Web app foundations | 3 | 7 |
 | 3. Create a video | 0 | 11 |
 | 4. Library and home | 0 | 3 |
-| 5. Publishing | 0 | 5 |
-| 6. Polish | 0 | 3 |
-| **All** | **6** | **33** |
+| 5. Daily Picks | 0 | 4 |
+| 6. Publishing | 0 | 5 |
+| 7. Paid plans | 0 | 1 |
+| 8. Learning from results | 0 | 1 |
+| 9. Polish | 0 | 3 |
+| **All** | **6** | **39** |
+
+**Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. Prices and the first niche are drafts, not confirmed. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
 ## Features
 
@@ -45,8 +52,8 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 |---|---|---|---|
 | F05 | App scaffold: Next.js web app, Premiere brand colours and fonts, light/dark theme, health check, automatic checks | ✅ Done | PR #2 |
 | F06 | App shell: sidebar and top bar on laptop, bottom tab bar on phone, empty page for each section | ✅ Done | PR #3 |
-| F07 | Run the app on gR's Mac (localhost); own server with a public IP later | ✅ Done (localhost) | http://localhost:3000 on gR's Mac |
-| F08 | Database connection (MongoDB Atlas) | 🙋 Needs gR's Atlas account | |
+| F07 | Own server on AWS: Docker image, HTTPS, auto-deploy on every merge | 🙋 Built, needs gR's AWS account to go live | PR #4 |
+| F08 | Database: MongoDB connection, first 7 collections and indexes, health check | ✅ Done (connects to Atlas once gR gives the connection string) | PR #4 |
 | F09 | Sign in with Google, invite-only | 🙋 Needs a Google sign-in app | |
 | F10 | Private workspace per user (nobody sees anyone else's data) | ⏳ Not started | |
 | F11 | Admin Team screen: invite, remove, per-user limits | ⏳ Not started | |
@@ -75,7 +82,16 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F24 | Home dashboard | ⏳ Not started | |
 | F25 | Settings: theme, default voice | ⏳ Not started | |
 
-### Phase 5. Publishing (built last)
+### Phase 5. Daily Picks (five ready-to-make short ideas a day)
+
+| # | Feature | Status | Proof |
+|---|---|---|---|
+| F34 | Niche setup: pick your subject and audience | ⏳ Not started | |
+| F35 | Five ideas a day, plus Surprise me | ⏳ Not started | |
+| F36 | Three opening lines (hooks) to choose from | ⏳ Not started | |
+| F37 | Approve each video before it's made | ⏳ Not started | |
+
+### Phase 6. Publishing
 
 | # | Feature | Status | Proof |
 |---|---|---|---|
@@ -85,7 +101,19 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F29 | Publish to YouTube Shorts | ⏳ Not started | |
 | F30 | Schedule posts and Calendar | ⏳ Not started | |
 
-### Phase 6. Polish
+### Phase 7. Paid plans
+
+| # | Feature | Status | Proof |
+|---|---|---|---|
+| F38 | Paid plans with Razorpay, video limits per plan | ⏳ Not started | |
+
+### Phase 8. Learning from results
+
+| # | Feature | Status | Proof |
+|---|---|---|---|
+| F39 | Learn from each user's views and likes to improve their picks | ⏳ Not started | |
+
+### Phase 9. Polish
 
 | # | Feature | Status | Proof |
 |---|---|---|---|
@@ -95,7 +123,27 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 
 ## What each finished feature delivered
 
-### F07 Run the app locally (21 Dec 2026)
+### F08 Database and F07 own server (PR #4, 30 Dec 2026)
+
+**In plain words:** the app can now talk to a database, and it is packed up to run on our own server. When the app starts, it creates the tables it needs by itself. The health page (`/api/health`) says whether the database is reachable. For the server, there is a ready-made recipe: one script prepares a fresh AWS machine, and after that every merge to `main` updates the live app automatically, with a free HTTPS certificate. Nothing is live yet because the AWS and Atlas accounts don't exist yet.
+
+What was added
+- `packages/db`: MongoDB connection, the shapes of users, workspaces, invites and app settings (from the database design doc), and setup for 7 collections with their indexes: users, authAccounts, sessions, invites, workspaces, rateLimits, appSettings. The other collections come with the features that use them.
+- The app sets up the database when it starts (`apps/web/instrumentation.ts`). `pnpm db:setup` does the same by hand.
+- `/api/health` now reports the database: `ok`, `not_configured` or `error`.
+- `Dockerfile`: the production image (about 320 MB).
+- `deploy/`: Docker Compose (app and Caddy for HTTPS), `server-setup.sh` (one-time setup for an Ubuntu server), `deploy.sh` (update and restart, then wait for the health check), `.env.example`.
+- `.github/workflows/deploy.yml`: on every merge to `main`, logs in to the server and runs `deploy.sh`. It is skipped until the server's address and key are saved as GitHub secrets.
+- Fonts now ship with the app instead of being fetched from Google at build time, so server builds work offline.
+- Fixes from the first hand test: the two theme buttons now always agree; Team can be reached from Settings on phone and tablet; placeholder pages say "Coming soon" instead of a developer note; the search box and bell are hidden until they work.
+
+How it was checked
+- `pnpm test`: 17 tests pass against a real MongoDB 8, including "setup is safe to run twice" and "two users can't share an email". CI now starts MongoDB for these.
+- `pnpm typecheck` and `pnpm build:web` pass.
+- The production image was built and run with Docker Compose and Caddy, exactly as on the server. `https://localhost/api/health` answered `ok: true` with the database `ok`, and plain http redirects to https.
+- In a browser: both theme buttons stay in sync, and the Team link shows on phone.
+
+### Earlier: running the app on gR's Mac (21 Dec 2026)
 
 **In plain words:** the app runs on gR's Mac at http://localhost:3000 (and on the same Wi-Fi at the Mac's local address, port 3000). We briefly put it on Vercel, but gR prefers to host it ourselves, so Vercel is not used. A server with a public IP comes later, when others need to use the app.
 
@@ -141,19 +189,24 @@ How it was checked
 
 ## Accounts and keys gR will need to set up (when we reach them)
 
-| For | What | Needed by |
-|---|---|---|
-| Database | MongoDB Atlas account, free M0 cluster | F08 |
-| Sign in | Google Cloud OAuth client | F09 |
-| Video files | Cloudflare R2 bucket | F19 |
-| Rendering | AWS account with a budget alert | F20 |
-| Instagram | Meta developer app (stays in dev mode) | F26 |
-| YouTube | YouTube Data API project, plus audit request | F28 |
+| For | What | Needed by | Cost per month |
+|---|---|---|---|
+| Server | AWS account, one EC2 t3.small in Mumbai, with a budget alert | F07 | about $20 to $25 (server, disk, public IP; estimate) |
+| Database | MongoDB Atlas account, cluster on AWS Mumbai | F08 | free (M0, 512 MB) to start |
+| Domain (optional) | yapsplain.ai or a subdomain; until then the server's IP + sslip.io works | F07 | yearly fee |
+| Sign in | Google Cloud OAuth client | F09 | free |
+| Video files | Cloudflare R2 bucket | F19 | free up to 10 GB |
+| Rendering | Remotion Lambda on the same AWS account | F20 | about $0.02 a video |
+| Instagram | Meta developer app (stays in dev mode) | F26 | free |
+| YouTube | YouTube Data API project | F28 | free |
+| Payments | Razorpay account | F38 | fee per payment |
 
-Already set up: Gemini API key, ElevenLabs API key (free plan), the app runs locally on gR's Mac.
+Already set up: Gemini API key, ElevenLabs API key (free plan; a paid plan, from $6 a month, is needed before the product earns money, because the free plan has no commercial licence).
 
 ## Decisions log
 
 - 21 Dec 2026: build one small feature per pull request; this file is updated in every PR and is the source of truth.
-- 21 Dec 2026: no Vercel. Test on localhost (gR's Mac); self-host on our own server with a public IP later.
+- 21 Dec 2026: no Vercel. Self-host on our own server.
+- 30 Dec 2026: production on our own AWS server (EC2, Mumbai) with Docker and Caddy, database on MongoDB Atlas; gR wants to test once, when something real works.
+- 30 Dec 2026: gR chose "Daily Picks, then paid plans". Order: main app, Daily Picks, posting, paid plans, learning.
 - 21 Dec 2026: Premiere is the app's brand (see `packages/brand/tokens.json`). Videos keep their own look.

@@ -1,45 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Desktop, Moon, Sun } from "@phosphor-icons/react";
 
 type Choice = "system" | "light" | "dark";
 const KEY = "yap-theme";
+const EVENT = "yap-theme-change";
 const ORDER: Choice[] = ["system", "light", "dark"];
 const ICON = { system: Desktop, light: Sun, dark: Moon };
 const LABEL = { system: "Match device", light: "Light", dark: "Dark" };
 
+// One shared theme choice for every toggle on the page: it lives on <html data-theme>
+// (set before paint by the layout script) and every toggle re-reads it when it changes.
+function read(): Choice {
+  const t = document.documentElement.dataset.theme;
+  return t === "light" || t === "dark" ? t : "system";
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener(EVENT, onChange);
+  window.addEventListener("storage", onChange); // another tab changed it
+  return () => {
+    window.removeEventListener(EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
 function apply(value: Choice) {
   const root = document.documentElement;
-  if (value === "system") {
-    localStorage.removeItem(KEY);
-    delete root.dataset.theme;
-  } else {
-    localStorage.setItem(KEY, value);
-    root.dataset.theme = value;
+  try {
+    if (value === "system") localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, value);
+  } catch {
+    // storage blocked: the choice still applies for this visit
   }
+  if (value === "system") delete root.dataset.theme;
+  else root.dataset.theme = value;
+  window.dispatchEvent(new Event(EVENT));
 }
 
 /** Cycles Match device -> Light -> Dark. `compact` shows only the icon (top bar). */
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
-  const [choice, setChoice] = useState<Choice>("system");
-
-  useEffect(() => {
-    const saved = localStorage.getItem(KEY);
-    if (saved === "light" || saved === "dark") setChoice(saved);
-  }, []);
-
-  function next() {
-    const value = ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length];
-    setChoice(value);
-    apply(value);
-  }
-
+  const choice = useSyncExternalStore(subscribe, read, () => "system" as Choice);
   const Icon = ICON[choice];
+
   return (
     <button
       type="button"
-      onClick={next}
+      onClick={() => apply(ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length])}
       aria-label={`Theme: ${LABEL[choice]}. Change theme`}
       title={`Theme: ${LABEL[choice]}`}
       className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-muted transition-colors duration-[120ms] ease-premiere hover:bg-raised hover:text-ink ${
