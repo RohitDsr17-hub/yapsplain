@@ -44,8 +44,10 @@ export function startPlanning(id: ObjectId, idea: string) {
 }
 
 /** Changes an existing storyboard the way the person asked, in the background. */
-export function startRevisionJob(id: ObjectId, idea: string, plan: ScenePlan, request: string) {
-  const key = id.toHexString();
+export function startRevisionJob(id: ObjectId, jobId: ObjectId, idea: string, plan: ScenePlan, request: string) {
+  // Keyed by the job, so a new request isn't blocked by an old one still finishing; the old
+  // one's answer is ignored when it arrives (saveRevision checks the job id).
+  const key = `${id.toHexString()}:${jobId.toHexString()}`;
   if (running.has(key)) return;
   running.add(key);
   void (async () => {
@@ -53,12 +55,12 @@ export function startRevisionJob(id: ObjectId, idea: string, plan: ScenePlan, re
       const db = await getDb();
       const started = Date.now();
       const r = await revisePlan(idea, plan, request);
-      await saveRevision(db, id, { plan: r.plan, title: r.plan.title, attempts: r.attempts, model: r.model });
+      await saveRevision(db, id, jobId, { plan: r.plan, title: r.plan.title, attempts: r.attempts, model: r.model });
       console.log(`[planning] ${key} changed in ${Math.round((Date.now() - started) / 1000)}s (${r.model})`);
     } catch (err) {
       console.error(`[planning] ${key} change failed:`, err instanceof Error ? err.message : err);
       await getDb()
-        .then((db) => failRevision(db, id, friendlyPlanError(err)))
+        .then((db) => failRevision(db, id, jobId, friendlyPlanError(err)))
         .catch(() => {});
     } finally {
       running.delete(key);

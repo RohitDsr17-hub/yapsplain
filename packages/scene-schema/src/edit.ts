@@ -1,4 +1,4 @@
-import { ScenePlan, checkPlan, normalizeWord, wordsOf, type Cue, type Scene } from "./plan";
+import { ScenePlan, checkPlan, estimateSeconds, normalizeWord, wordsOf, type Cue, type Scene } from "./plan";
 
 export interface SceneEdit {
   narration: string;
@@ -8,32 +8,49 @@ export interface SceneEdit {
 
 /**
  * After a person rewrites a narration, cues whose word is no longer spoken would never fire.
- * Each such cue moves to a word at the same relative place in the new narration (preferring
- * longer words, which are easier to time), so the visuals still appear in order.
+ * If any cue is broken, all of the scene's cues are spread evenly over the new narration, in
+ * their original order, each on its own word (preferring longer words, which are easier to time),
+ * so visuals still appear one after another. Cues that still work are left alone otherwise.
  */
 export function repairCues(narration: string, cues: Cue[]): Cue[] {
   const words = wordsOf(narration);
-  if (!words.length) return cues;
+  if (!words.length || !cues.length) return cues;
+  const broken = cues.some((cue) => {
+    const count = words.filter((x) => x === normalizeWord(cue.onWord)).length;
+    return count === 0 || (cue.occurrence ?? 1) > count;
+  });
+  if (!broken) return cues;
   const n = cues.length;
+  const used = new Set<number>();
+  let prev = -1;
   return cues.map((cue, k) => {
-    const w = normalizeWord(cue.onWord);
-    const count = words.filter((x) => x === w).length;
-    if (count > 0 && (!cue.occurrence || cue.occurrence <= count)) return cue;
-    const target = Math.min(words.length - 1, Math.round(((k + 1) / (n + 1)) * (words.length - 1)));
-    // Look outward from the target for a word of 4+ letters that appears once.
-    for (let d = 0; d < words.length; d++) {
-      for (const i of [target + d, target - d]) {
-        const cand = words[i];
-        if (cand && cand.length >= 4 && cand.length <= 30 && words.filter((x) => x === cand).length === 1) {
-          const { occurrence: _drop, ...rest } = cue;
-          return { ...rest, onWord: cand };
-        }
+    const room = words.length - (n - k); // leave a word for each cue still to place
+    const ideal = Math.round(((k + 1) / (n + 1)) * (words.length - 1));
+    const last = words.length - 1;
+    const lo = Math.min(prev + 1, last);
+    const hi = Math.min(last, Math.max(lo, room));
+    const target = Math.min(Math.max(ideal, lo), hi);
+    // Nearest word of 4+ letters within [lo, hi]; otherwise the target itself.
+    let pos = target;
+    for (let d = 0; d <= hi - lo; d++) {
+      const cand = [target + d, target - d].find((i) => i >= lo && i <= hi && !used.has(i) && words[i]!.length >= 4);
+      if (cand !== undefined) {
+        pos = cand;
+        break;
       }
     }
+    pos = Math.min(pos, last);
+    used.add(pos);
+    prev = pos;
+    const word = words[pos]!;
+    const occurrence = words.slice(0, pos + 1).filter((x) => x === word).length;
     const { occurrence: _drop, ...rest } = cue;
-    return { ...rest, onWord: words[target]!.slice(0, 30) };
+    return { ...rest, onWord: word.slice(0, 30), ...(occurrence > 1 ? { occurrence } : {}) };
   });
 }
+
+/** Longest a storyboard may be after edits; beyond this a video gets too long to watch (and to voice). */
+export const HARD_MAX_SECONDS = 120;
 
 /**
  * Applies a hand edit to one scene. Returns the new plan, or the problems that stop it
@@ -65,6 +82,9 @@ export function editScene(plan: ScenePlan, sceneId: string, edit: SceneEdit): { 
     return { problems: [friendly], warnings: [] };
   }
   const problems = checkPlan(parsed.data, { checkLength: false });
+  const secs = Math.round(estimateSeconds(parsed.data));
+  if (secs > HARD_MAX_SECONDS)
+    problems.unshift(`That would make the video about ${secs} seconds. Please keep it under ${HARD_MAX_SECONDS} (60 to 90 works best).`);
   const warnings = checkPlan(parsed.data).filter((p) => !problems.includes(p));
   return problems.length ? { problems, warnings } : { plan: parsed.data, problems: [], warnings };
 }

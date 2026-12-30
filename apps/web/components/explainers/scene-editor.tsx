@@ -7,6 +7,9 @@ import { saveSceneEdit, type ReviewFormState } from "@/app/(app)/explainers/acti
 /** "Edit" on a storyboard scene: change what the narrator says and the headline. */
 export function SceneEditor({ id, sceneId, narration, onScreenText, hasHeadline }: { id: string; sceneId: string; narration: string; onScreenText?: string; hasHeadline: boolean }) {
   const [open, setOpen] = useState(false);
+  // Controlled, so a refused save keeps what the person typed (React resets uncontrolled forms after an action).
+  const [text, setText] = useState(narration);
+  const [head, setHead] = useState(onScreenText ?? "");
   const [state, action, pending] = useActionState<ReviewFormState, FormData>(saveSceneEdit, {});
   // Close after a clean save; keep it open to show a warning or an error.
   useEffect(() => {
@@ -23,7 +26,11 @@ export function SceneEditor({ id, sceneId, narration, onScreenText, hasHeadline 
         )}
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setText(narration);
+            setHead(onScreenText ?? "");
+            setOpen(true);
+          }}
           className="inline-flex min-h-11 items-center gap-2 self-start rounded-md border border-line px-4 text-[14px] font-semibold hover:border-primary"
         >
           <PencilSimple size={16} aria-hidden /> Edit
@@ -40,7 +47,8 @@ export function SceneEditor({ id, sceneId, narration, onScreenText, hasHeadline 
           <span className="text-[13px] font-semibold">Headline on screen</span>
           <input
             name="onScreenText"
-            defaultValue={onScreenText ?? ""}
+            value={head}
+            onChange={(e) => setHead(e.target.value)}
             maxLength={40}
             className="min-h-11 rounded-md border border-line bg-surface px-3 text-[15px] focus:border-primary focus:outline-none"
           />
@@ -50,7 +58,8 @@ export function SceneEditor({ id, sceneId, narration, onScreenText, hasHeadline 
         <span className="text-[13px] font-semibold">What the narrator says</span>
         <textarea
           name="narration"
-          defaultValue={narration}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
           maxLength={400}
           rows={4}
           className="rounded-md border border-line bg-surface p-3 text-[15px] leading-relaxed focus:border-primary focus:outline-none"

@@ -25,7 +25,7 @@ import {
 } from "@yap/db";
 import { currentOwner } from "@/lib/current-user";
 import { startPlanning, startRevisionJob } from "@/lib/planning";
-import { MAX_SECONDS, MIN_SECONDS, ScenePlan, editScene, estimateSeconds } from "@yap/scene-schema";
+import { HARD_MAX_SECONDS, MAX_SECONDS, MIN_SECONDS, ScenePlan, editScene, estimateSeconds } from "@yap/scene-schema";
 
 export interface IdeaFormState {
   error?: string;
@@ -87,8 +87,12 @@ export async function makeVideo(_prev: MakeVideoState, form: FormData): Promise<
   const db = await getDb();
   const explainer = await getExplainer(db, owner.workspaceId, id);
   if (!explainer) return { error: "This explainer no longer exists." };
-  // A retry after a failed video is free; a new or remade video uses one.
-  const charge = explainer.status !== "renderFailed";
+  // A retry after a failed video is free (even after editing the storyboard); a new or remade video uses one.
+  const charge = !(explainer.freeRetry || explainer.status === "renderFailed");
+  const plan = ScenePlan.safeParse(explainer.plan);
+  if (!plan.success) return { error: "This storyboard can't be read. Please start a new one." };
+  if (estimateSeconds(plan.data) > HARD_MAX_SECONDS)
+    return { error: `This storyboard is too long for one video. Shorten it to under ${HARD_MAX_SECONDS} seconds first.` };
   const user = await db.collection<User>("users").findOne({ _id: owner.userId });
   if (!user) return { error: "Please sign in again." };
   const uid = owner.userId.toHexString();
@@ -153,14 +157,17 @@ export async function askForChanges(_prev: ReviewFormState, form: FormData): Pro
   const limited = user?.role !== "admin";
   if (limited && !(await takeDailyAllowance(db, "storyboards", uid, STORYBOARDS_PER_DAY)))
     return { error: `You've used today's ${STORYBOARDS_PER_DAY} storyboard requests. You can ask again tomorrow.`, text: raw };
-  const _id = parseId(id);
-  const before = _id ? await startRevision(db, owner.workspaceId, _id, request.data) : null;
-  const plan = before ? ScenePlan.safeParse(before.plan) : null;
-  if (!before || !plan?.success) {
+  // Check the storyboard can be read before marking it as changing.
+  const current = await getExplainer(db, owner.workspaceId, id);
+  const plan = current ? ScenePlan.safeParse(current.plan) : null;
+  const started = current && plan?.success ? await startRevision(db, owner.workspaceId, current._id, request.data) : null;
+  if (!started || !plan?.success) {
     if (limited) await returnDailyAllowance(db, "storyboards", uid);
     return { error: "This storyboard can't be changed right now.", text: raw };
   }
-  startRevisionJob(before._id, before.idea, plan.data, request.data);
+  // Change the version that was saved at the moment the change started.
+  const latest = ScenePlan.safeParse(started.plan);
+  startRevisionJob(started._id, started.jobId, started.idea, latest.success ? latest.data : plan.data, request.data);
   revalidatePath(`/explainers/${id}`);
   return {};
 }

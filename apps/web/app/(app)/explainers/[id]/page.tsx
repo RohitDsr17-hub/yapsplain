@@ -103,7 +103,9 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
           </div>
           {editable && <AskForChanges id={id} lastError={explainer.revisionError} lastRequest={explainer.revisionRequest} />}
           <Storyboard plan={plan.data} editId={editable ? id : undefined} />
-          {status === "planReady" && <MakeVideoForm id={id} note={freeNote} defaults={defaults} />}
+          {status === "planReady" && (
+            <MakeVideoForm id={id} note={explainer.freeRetry ? "This one is free, because the last video didn't finish." : freeNote} defaults={defaults} />
+          )}
           {status === "videoReady" && (
             <MakeVideoForm id={id} note={freeLeft === null ? undefined : freeLeft > 0 ? `Making it again uses 1 of your free videos (${freeLeft} of ${FREE_VIDEO_LIMIT} left).` : `You've used your ${FREE_VIDEO_LIMIT} free videos.`} defaults={defaults} />
           )}

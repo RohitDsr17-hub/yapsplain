@@ -132,11 +132,32 @@ describe.skipIf(!url)("storyboard review (real MongoDB)", () => {
     const before = await startRevision(db, me.workspaceId, e._id, "Make it shorter");
     expect(before?.plan).toEqual({ v: 2 });
     expect(await startRevision(db, me.workspaceId, e._id, "again")).toBeNull(); // already changing
-    await failRevision(db, e._id, "busy");
+    await failRevision(db, e._id, before!.jobId, "busy");
     expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 2 }, revisionError: "busy" });
-    await startRevision(db, me.workspaceId, e._id, "Make it shorter");
-    await saveRevision(db, e._id, { plan: { v: 3 }, title: "Bees", attempts: 1 });
+    const job = await startRevision(db, me.workspaceId, e._id, "Make it shorter");
+    await saveRevision(db, e._id, before!.jobId, { plan: { v: 99 }, attempts: 1 }); // a late answer to the old request
+    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status).toBe("revising");
+    await saveRevision(db, e._id, job!.jobId, { plan: { v: 3 }, title: "Bees", attempts: 1 });
     expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 3 }, title: "Bees", revisionError: null });
+  });
+
+  it("a failed change puts back a finished video's status, and a failed video's next try stays free", async () => {
+    const { startRevision, failRevision, saveEditedPlan, queueVideo, claimNextVideo, failRender, finishRender } = await import("./explainers");
+    const e = await createExplainer(db, me, "How does a rainbow form in the sky?");
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    await queueVideo(db, me.workspaceId, e._id, { voice: "sarah", theme: "light" });
+    await claimNextVideo(db);
+    await finishRender(db, e._id, { file: "f.mp4", seconds: 70 });
+    const job = await startRevision(db, me.workspaceId, e._id, "Simpler");
+    await failRevision(db, e._id, job!.jobId, "busy");
+    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status).toBe("videoReady");
+    await queueVideo(db, me.workspaceId, e._id, { voice: "sarah", theme: "light" });
+    await claimNextVideo(db);
+    await failRender(db, e._id, "oops");
+    await saveEditedPlan(db, me.workspaceId, e._id, { v: 2 });
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", freeRetry: true });
+    await queueVideo(db, me.workspaceId, e._id, { voice: "sarah", theme: "light" });
+    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.freeRetry).toBe(false);
   });
 
   it("an interrupted change goes back to the storyboard it started from", async () => {

@@ -36,6 +36,12 @@ export interface Explainer {
   revisionRequest?: string | null;
   /** Why the last change couldn't be made (the storyboard stays as it was). */
   revisionError?: string | null;
+  /** Identifies the AI change being made, so a late answer to an older request is ignored. */
+  revisionJobId?: ObjectId | null;
+  /** Status before the AI change started; put back if the change fails. */
+  statusBeforeRevision?: ExplainerStatus | null;
+  /** The last video failed, so the next one is free (also after editing the storyboard). */
+  freeRetry?: boolean;
   // Making the video (voice, timing, render). Filled once the person presses Make the video.
   voice?: VoiceChoice;
   theme?: "light" | "dark";
@@ -138,10 +144,16 @@ export async function restartPlanning(db: Db, workspaceId: ObjectId, id: ObjectI
  *  long) are marked failed so the person can retry. */
 export async function failStalePlanning(db: Db, before = new Date(Date.now() - PLANNING_STALE_MS)) {
   // An interrupted change keeps the storyboard it started from.
-  const revisions = await col(db).updateMany(
-    { status: "revising", planStartedAt: { $lt: before } },
-    { $set: { status: "planReady", revisionError: "Your change was interrupted. Please ask again.", updatedAt: new Date() } },
-  );
+  const revisions = await col(db).updateMany({ status: "revising", planStartedAt: { $lt: before } }, [
+    {
+      $set: {
+        status: { $ifNull: ["$statusBeforeRevision", "planReady"] },
+        revisionError: "Your change was interrupted. Please ask again.",
+        revisionJobId: null,
+        updatedAt: "$$NOW",
+      },
+    },
+  ]);
   const r = await col(db).updateMany(
     { status: "planning", planStartedAt: { $lt: before } },
     { $set: { status: "planFailed", planError: "This was interrupted. Please try again.", updatedAt: new Date() } },
@@ -169,6 +181,7 @@ export async function queueVideo(db: Db, workspaceId: ObjectId, id: ObjectId, op
     {
       $set: {
         status: "videoQueued",
+        freeRetry: false,
         voice: opts.voice,
         theme: opts.theme,
         renderStep: "Waiting for its turn",
@@ -211,6 +224,7 @@ export async function finishRender(db: Db, id: ObjectId, video: { file: string; 
         videoFile: video.file,
         videoSeconds: video.seconds,
         videoFinishedAt: new Date(),
+        freeRetry: false,
         renderStep: null,
         renderProgress: 1,
         updatedAt: new Date(),
@@ -220,14 +234,17 @@ export async function finishRender(db: Db, id: ObjectId, video: { file: string; 
 }
 
 export async function failRender(db: Db, id: ObjectId, message: string) {
-  await col(db).updateOne({ _id: id, status: "rendering" }, { $set: { status: "renderFailed", renderError: message, updatedAt: new Date() } });
+  await col(db).updateOne(
+    { _id: id, status: "rendering" },
+    { $set: { status: "renderFailed", renderError: message, freeRetry: true, updatedAt: new Date() } },
+  );
 }
 
 /** Renders whose worker stopped sending heartbeats go back to failed, so the person can retry. */
 export async function failStaleRenders(db: Db, now = new Date()) {
   const r = await col(db).updateMany(
     { status: "rendering", renderHeartbeatAt: { $lt: new Date(now.getTime() - RENDER_STALE_MS) } },
-    { $set: { status: "renderFailed", renderError: "Making the video was interrupted. Please try again.", updatedAt: now } },
+    { $set: { status: "renderFailed", renderError: "Making the video was interrupted. Please try again.", freeRetry: true, updatedAt: now } },
   );
   return r.modifiedCount;
 }
@@ -267,16 +284,26 @@ export async function saveEditedPlan(db: Db, workspaceId: ObjectId, id: ObjectId
 
 /** Starts an AI change of the storyboard. Returns the explainer as it was, or null if it can't be changed now. */
 export async function startRevision(db: Db, workspaceId: ObjectId, id: ObjectId, request: string, now = new Date()) {
-  return col(db).findOneAndUpdate(
-    { _id: id, workspaceId, status: { $in: EDITABLE } },
-    { $set: { status: "revising", revisionRequest: request, revisionError: null, planStartedAt: now, updatedAt: now } },
-    { returnDocument: "before" },
-  );
+  const jobId = new ObjectId();
+  const before = await col(db).findOneAndUpdate({ _id: id, workspaceId, status: { $in: EDITABLE } }, [
+    {
+      $set: {
+        statusBeforeRevision: "$status",
+        status: "revising",
+        revisionRequest: request,
+        revisionError: null,
+        revisionJobId: jobId,
+        planStartedAt: now,
+        updatedAt: now,
+      },
+    },
+  ], { returnDocument: "before" });
+  return before ? { ...before, jobId } : null;
 }
 
-export async function saveRevision(db: Db, id: ObjectId, result: { plan: unknown; title?: string; attempts: number; model?: string }) {
+export async function saveRevision(db: Db, id: ObjectId, jobId: ObjectId, result: { plan: unknown; title?: string; attempts: number; model?: string }) {
   await col(db).updateOne(
-    { _id: id, status: "revising" },
+    { _id: id, status: "revising", revisionJobId: jobId },
     {
       $set: {
         status: "planReady",
@@ -284,6 +311,7 @@ export async function saveRevision(db: Db, id: ObjectId, result: { plan: unknown
         ...(result.title ? { title: result.title } : {}),
         revisionRequest: null,
         revisionError: null,
+        revisionJobId: null,
         planModel: result.model ?? null,
         updatedAt: new Date(),
       },
@@ -293,6 +321,15 @@ export async function saveRevision(db: Db, id: ObjectId, result: { plan: unknown
 }
 
 /** The change failed: the storyboard stays as it was, with a message. */
-export async function failRevision(db: Db, id: ObjectId, message: string) {
-  await col(db).updateOne({ _id: id, status: "revising" }, { $set: { status: "planReady", revisionError: message, updatedAt: new Date() } });
+export async function failRevision(db: Db, id: ObjectId, jobId: ObjectId, message: string) {
+  await col(db).updateOne({ _id: id, status: "revising", revisionJobId: jobId }, [
+    {
+      $set: {
+        status: { $ifNull: ["$statusBeforeRevision", "planReady"] },
+        revisionError: message,
+        revisionJobId: null,
+        updatedAt: "$$NOW",
+      },
+    },
+  ]);
 }

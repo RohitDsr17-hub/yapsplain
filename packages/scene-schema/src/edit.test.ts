@@ -44,3 +44,39 @@ describe("editScene", () => {
     expect(r.warnings.join(" ")).toMatch(/seconds/);
   });
 });
+
+describe("repairCues spreads visuals over the new words", () => {
+  const timeline = (narration: string, cues: ReturnType<typeof repairCues>) => {
+    const words = wordsOf(narration);
+    return cues.map((c) => {
+      const w = normalizeWord(c.onWord);
+      let seen = 0;
+      return words.findIndex((x) => x === w && ++seen === (c.occurrence ?? 1));
+    });
+  };
+  it("puts every cue on its own word, in order, for every scene", () => {
+    for (const text of ["Rain falls down and it is very wet.", "wet very is it and down falls Rain.", "the the the the the the the the the the"]) {
+      for (const scene of plan.scenes) {
+        if (!scene.cues.length) continue;
+        const fixed = repairCues(text, scene.cues);
+        const pos = timeline(text, fixed);
+        expect(pos.every((p) => p >= 0)).toBe(true);
+        if (pos.length <= wordsOf(text).length) {
+          expect(new Set(pos).size).toBe(pos.length);
+          expect([...pos].sort((a, b) => a - b)).toEqual(pos);
+        }
+      }
+    }
+  });
+  it("refuses an edit that makes the video far too long", () => {
+    let p = plan;
+    const long = "Water keeps moving around our planet in a never ending loop of change and wonder for us. ".repeat(4).trim().slice(0, 400);
+    let last;
+    for (const s of plan.scenes.slice(1, -1)) {
+      last = editScene(p, s.id, { narration: long });
+      if (!last.plan) break;
+      p = last.plan;
+    }
+    expect(last!.problems[0]).toMatch(/under 120/);
+  });
+});
