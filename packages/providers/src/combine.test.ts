@@ -24,6 +24,13 @@ describe("combineIdea", () => {
   });
 });
 
+describe("combineIdea keeps the person's own lines", () => {
+  it("only replaces angle lines the app wrote", () => {
+    const own = "Geometry notes for class 6\nAngle: a right angle is 90 degrees";
+    expect(combineIdea(own, [], { title: "Shapes", hook: "Look around." })).toBe(own + "\nAngle: Shapes. Open with: Look around.");
+  });
+});
+
 describe("tidyBrainstorm", () => {
   it("trims extra or long items and repeats instead of rejecting the answer", () => {
     const raw = {

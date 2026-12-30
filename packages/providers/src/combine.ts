@@ -13,7 +13,7 @@ export function combineIdea(
 ) {
   const picked = answers.filter((a) => a.answer.trim());
   const replaced = (line: string) =>
-    (angle && line.startsWith("Angle: ")) ||
+    (angle && /^Angle: .+\. Open with: /.test(line)) ||
     picked.some((a) => line.startsWith(`${a.question.trim()} `));
   const lines = idea.trim()
     ? idea
