@@ -46,6 +46,9 @@ export interface Explainer {
   videoSeconds?: number | null;
   /** When the current video file was finished; part of its URL so browsers don't show an old one. */
   videoFinishedAt?: Date | null;
+  /** Voice and look the current video file was made with (the choices above can be newer). */
+  videoVoice?: VoiceChoice | null;
+  videoTheme?: "light" | "dark" | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -188,11 +191,13 @@ export async function reportRender(db: Db, id: ObjectId, step: string, progress:
   );
 }
 
-export async function finishRender(db: Db, id: ObjectId, video: { file: string; seconds: number }) {
+export async function finishRender(db: Db, id: ObjectId, video: { file: string; seconds: number; voice?: VoiceChoice; theme?: "light" | "dark" }) {
   await col(db).updateOne(
     { _id: id, status: "rendering" },
     {
       $set: {
+        videoVoice: video.voice ?? null,
+        videoTheme: video.theme ?? null,
         status: "videoReady",
         videoFile: video.file,
         videoSeconds: video.seconds,

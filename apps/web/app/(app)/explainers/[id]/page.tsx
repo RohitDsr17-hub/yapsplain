@@ -75,7 +75,8 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
           <div className="flex flex-col gap-3">
             {status !== "videoReady" && <p className="font-mono text-[12px] uppercase tracking-[0.1em] text-cool">Your last video</p>}
             <p className="font-mono text-[12px] uppercase tracking-[0.1em] text-muted">
-              {Math.round(explainer.videoSeconds ?? 0)} seconds · {explainer.voice === "george" ? "George" : "Sarah"} · {explainer.theme === "dark" ? "Dark" : "Light"}
+              {Math.round(explainer.videoSeconds ?? 0)} seconds · {(explainer.videoVoice ?? explainer.voice) === "george" ? "George" : "Sarah"} ·{" "}
+              {(explainer.videoTheme ?? explainer.theme) === "dark" ? "Dark" : "Light"}
             </p>
             <a
               href={`/api/explainers/${id}/video?v=${videoVersion}&download=1`}

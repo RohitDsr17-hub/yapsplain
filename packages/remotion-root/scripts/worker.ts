@@ -94,7 +94,7 @@ async function make(e: Explainer) {
   });
   fs.renameSync(tmp, path.join(VIDEO_DIR, file));
   const seconds = input.durationInFrames / 30;
-  await finishRender(db, e._id, { file, seconds });
+  await finishRender(db, e._id, { file, seconds, voice: e.voice ?? "sarah", theme: e.theme ?? "light" });
   console.log(
     `[worker] ${id} ready: ${seconds.toFixed(1)} s video, ${chars} voice characters, made in ${Math.round((Date.now() - t0) / 1000)} s`,
   );
