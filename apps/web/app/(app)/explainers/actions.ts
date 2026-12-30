@@ -24,7 +24,12 @@ import {
   voiceChoice,
 } from "@yap/db";
 import { currentOwner } from "@/lib/current-user";
-import { startPlanning, startRevisionJob } from "@/lib/planning";
+import {
+  friendlyPlanError,
+  startPlanning,
+  startRevisionJob,
+} from "@/lib/planning";
+import { brainstormIdea, type Brainstorm } from "@yap/providers";
 import {
   HARD_MAX_SECONDS,
   MAX_SECONDS,
@@ -94,16 +99,14 @@ export async function retryPlanning(form: FormData) {
       STORYBOARDS_PER_DAY,
     ))
   ) {
-    await db
-      .collection("explainers")
-      .updateOne(
-        { _id, workspaceId: owner.workspaceId, status: "planFailed" },
-        {
-          $set: {
-            planError: `You've started ${STORYBOARDS_PER_DAY} storyboards today. You can try again tomorrow.`,
-          },
+    await db.collection("explainers").updateOne(
+      { _id, workspaceId: owner.workspaceId, status: "planFailed" },
+      {
+        $set: {
+          planError: `You've started ${STORYBOARDS_PER_DAY} storyboards today. You can try again tomorrow.`,
         },
-      );
+      },
+    );
     revalidatePath(`/explainers/${id}`);
     return;
   }
@@ -267,4 +270,41 @@ export async function askForChanges(
   );
   revalidatePath(`/explainers/${id}`);
   return {};
+}
+
+/** Brainstorms a day per person (each is one quick AI request). Admins aren't limited. */
+const BRAINSTORMS_PER_DAY = 30;
+
+/** The AI asks a question or two about the idea and suggests three angles. */
+export async function brainstorm(
+  idea: string,
+): Promise<{ result?: Brainstorm; error?: string }> {
+  const owner = await currentOwner();
+  const text = ideaText.safeParse(idea);
+  if (!text.success) return { error: text.error.issues[0]?.message };
+  const db = await getDb();
+  const user = await db
+    .collection<User>("users")
+    .findOne({ _id: owner.userId });
+  if (
+    user?.role !== "admin" &&
+    !(await takeDailyAllowance(
+      db,
+      "brainstorms",
+      owner.userId.toHexString(),
+      BRAINSTORMS_PER_DAY,
+    ))
+  )
+    return {
+      error: `You've brainstormed ${BRAINSTORMS_PER_DAY} times today. You can still make the storyboard straight away.`,
+    };
+  try {
+    return { result: await brainstormIdea(text.data) };
+  } catch (err) {
+    console.error(
+      "[brainstorm] failed:",
+      err instanceof Error ? err.message : err,
+    );
+    return { error: friendlyPlanError(err) };
+  }
 }

@@ -96,3 +96,29 @@ describe("revisePlan", () => {
     now.mockRestore();
   });
 });
+
+describe("brainstormIdea", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = { questions: [{ question: "Who is it for?", options: ["Class 6", "Adults"] }], angles: [{ title: "Angle A", hook: "Hook A" }, { title: "Angle B", hook: "Hook B" }] };
+  it("asks the quick model first, falls back, and gives up after one round", async () => {
+    const { brainstormIdea, BRAINSTORM_MODEL, combineIdea } = await import("./brainstorm");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(modelOf(url)!);
+      return calls.length === 1 ? status(503) : ok(JSON.stringify(answer));
+    });
+    const r = await brainstormIdea("Why is the sky blue?", "key");
+    expect(calls[0]).toBe(BRAINSTORM_MODEL);
+    expect(r.angles).toHaveLength(2);
+    expect(combineIdea("Sky", [{ question: "Who is it for?", answer: "Class 6" }, { question: "Focus?", answer: "" }], r.angles[1])).toBe(
+      "Sky\nWho is it for? Class 6\nAngle: Angle B. Open with: Hook B",
+    );
+    calls.length = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(modelOf(url)!);
+      return status(503);
+    });
+    await expect(brainstormIdea("Why is the sky blue?", "key")).rejects.toThrow();
+    expect(new Set(calls).size).toBe(calls.length); // each model once, no second round
+  });
+});
