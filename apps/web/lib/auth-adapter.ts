@@ -5,10 +5,14 @@ import type {
   AdapterUser,
 } from "next-auth/adapters";
 import { ObjectId } from "mongodb";
+import { cookies } from "next/headers";
+import { CODE_EMAIL_COOKIE } from "@/app/signin/code/shared";
 import {
   createUserWithWorkspace,
   getDb,
   normalizeEmail,
+  saveSignInCode,
+  useSignInCode,
   type User,
 } from "@yap/db";
 
@@ -143,6 +147,24 @@ export function mongoAdapter(): Adapter {
             expires: s.expires,
           }
         : null;
+    },
+    // One-time email codes (F44): one live code per person, a few wrong guesses use it up.
+    async createVerificationToken(token) {
+      await saveSignInCode(
+        await getDb(),
+        normalizeEmail(token.identifier),
+        token.token,
+        token.expires,
+      );
+      return token;
+    },
+    async useVerificationToken({ identifier, token }) {
+      const email = normalizeEmail(identifier ?? "");
+      // Only the browser that asked for the code may use it. Checked before the code is touched, so
+      // a code (or link) opened anywhere else doesn't use up a try or the code itself.
+      const asked = (await cookies()).get(CODE_EMAIL_COOKIE)?.value;
+      if (!asked || normalizeEmail(asked) !== email) return null;
+      return useSignInCode(await getDb(), email, token);
     },
     async deleteSession(sessionToken) {
       await (await sessions()).deleteOne({ sessionToken });

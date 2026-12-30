@@ -7,11 +7,20 @@ export const COLLECTIONS: Record<string, IndexDescription[]> = {
   // Auth.js tables (sign-in, F09). Renamed from "accounts" so they can't be confused with
   // connected Instagram/YouTube accounts.
   authAccounts: [
-    { key: { provider: 1, providerAccountId: 1 }, name: "provider_account_unique", unique: true },
+    {
+      key: { provider: 1, providerAccountId: 1 },
+      name: "provider_account_unique",
+      unique: true,
+    },
     { key: { userId: 1 }, name: "userId" },
   ],
   sessions: [
     { key: { sessionToken: 1 }, name: "sessionToken_unique", unique: true },
+    { key: { expires: 1 }, name: "expires_ttl", expireAfterSeconds: 0 },
+  ],
+  // One-time sign-in codes (F44); removed by MongoDB once they expire.
+  signInCodes: [
+    { key: { identifier: 1 }, name: "identifier_unique", unique: true },
     { key: { expires: 1 }, name: "expires_ttl", expireAfterSeconds: 0 },
   ],
   invites: [
@@ -36,8 +45,15 @@ export interface SetupReport {
   indexes: number;
 }
 
-export async function ensureDatabase(db: Db, now = new Date()): Promise<SetupReport> {
-  const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));
+export async function ensureDatabase(
+  db: Db,
+  now = new Date(),
+): Promise<SetupReport> {
+  const existing = new Set(
+    (await db.listCollections({}, { nameOnly: true }).toArray()).map(
+      (c) => c.name,
+    ),
+  );
   const created: string[] = [];
   let indexes = 0;
 
@@ -53,11 +69,13 @@ export async function ensureDatabase(db: Db, now = new Date()): Promise<SetupRep
   }
 
   // The single settings document the admin edits.
-  await db.collection<{ _id: string }>("appSettings").updateOne(
-    { _id: "global" },
-    { $setOnInsert: { maxActiveRenders: 3, createdAt: now, updatedAt: now } },
-    { upsert: true },
-  );
+  await db
+    .collection<{ _id: string }>("appSettings")
+    .updateOne(
+      { _id: "global" },
+      { $setOnInsert: { maxActiveRenders: 3, createdAt: now, updatedAt: now } },
+      { upsert: true },
+    );
 
   return { created, indexes };
 }

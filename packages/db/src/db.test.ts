@@ -2,7 +2,13 @@ import { ObjectId } from "mongodb";
 import { afterAll, describe, expect, it } from "vitest";
 import { closeClient, getClient } from "./client";
 import { checkDatabase, resetSetupState } from "./health";
-import { FREE_VIDEO_LIMIT, hasFreeVideosLeft, inviteSchema, newWorkspace, userSchema } from "./schemas";
+import {
+  FREE_VIDEO_LIMIT,
+  hasFreeVideosLeft,
+  inviteSchema,
+  newWorkspace,
+  userSchema,
+} from "./schemas";
 import { COLLECTIONS, ensureDatabase } from "./setup";
 
 describe("schemas", () => {
@@ -16,8 +22,13 @@ describe("schemas", () => {
   it("rejects an upper-case email", () => {
     const now = new Date();
     const result = userSchema.safeParse({
-      _id: new ObjectId(), email: "Someone@Example.com", role: "member", status: "active",
-      workspaceId: new ObjectId(), createdAt: now, updatedAt: now,
+      _id: new ObjectId(),
+      email: "Someone@Example.com",
+      role: "member",
+      status: "active",
+      workspaceId: new ObjectId(),
+      createdAt: now,
+      updatedAt: now,
     });
     expect(result.success).toBe(false);
   });
@@ -25,8 +36,16 @@ describe("schemas", () => {
   it("invites also require a lower-case email", () => {
     const now = new Date();
     const result = inviteSchema.safeParse({
-      _id: new ObjectId(), email: "Someone@Example.com", tokenHash: "a".repeat(64), invitedBy: new ObjectId(),
-      dailyVideoLimit: 10, status: "pending", expiresAt: now, acceptedAt: null, createdAt: now, updatedAt: now,
+      _id: new ObjectId(),
+      email: "Someone@Example.com",
+      tokenHash: "a".repeat(64),
+      invitedBy: new ObjectId(),
+      dailyVideoLimit: 10,
+      status: "pending",
+      expiresAt: now,
+      acceptedAt: null,
+      createdAt: now,
+      updatedAt: now,
     });
     expect(result.success).toBe(false);
   });
@@ -37,7 +56,9 @@ describe("free videos", () => {
     expect(FREE_VIDEO_LIMIT).toBe(3);
     expect(hasFreeVideosLeft({ plan: "free", freeVideosUsed: 2 })).toBe(true);
     expect(hasFreeVideosLeft({ plan: "free", freeVideosUsed: 3 })).toBe(false);
-    expect(hasFreeVideosLeft({ plan: "founder", freeVideosUsed: 3 })).toBe(true);
+    expect(hasFreeVideosLeft({ plan: "founder", freeVideosUsed: 3 })).toBe(
+      true,
+    );
   });
 });
 
@@ -49,7 +70,10 @@ describe("health check", () => {
     resetSetupState();
     try {
       const health = await checkDatabase();
-      expect(health).toEqual({ status: "error", error: "database unreachable or not set up" });
+      expect(health).toEqual({
+        status: "error",
+        error: "database unreachable or not set up",
+      });
     } finally {
       if (before === undefined) delete process.env.MONGODB_URI;
       else process.env.MONGODB_URI = before;
@@ -77,13 +101,19 @@ describe.skipIf(!url)("database setup (real MongoDB)", () => {
     expect(second.created).toEqual([]);
 
     const userIndexes = await db.collection("users").indexes();
-    expect(userIndexes.find((i) => i.name === "email_unique")?.unique).toBe(true);
-    expect(await db.collection("appSettings").findOne({ _id: "global" as never })).toMatchObject({ maxActiveRenders: 3 });
+    expect(userIndexes.find((i) => i.name === "email_unique")?.unique).toBe(
+      true,
+    );
+    expect(
+      await db.collection("appSettings").findOne({ _id: "global" as never }),
+    ).toMatchObject({ maxActiveRenders: 3 });
   });
 
   it("refuses two users with the same email", async () => {
     const db = (await getClient(url)).db(dbName);
     await db.collection("users").insertOne({ email: "a@b.com" });
-    await expect(db.collection("users").insertOne({ email: "a@b.com" })).rejects.toThrow(/duplicate key/);
+    await expect(
+      db.collection("users").insertOne({ email: "a@b.com" }),
+    ).rejects.toThrow(/duplicate key/);
   });
 });

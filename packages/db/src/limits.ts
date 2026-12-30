@@ -12,15 +12,29 @@ export function istDay(now = new Date()) {
  * Uses one of today's `limit` allowances for `what` (e.g. "storyboards") for this person.
  * Returns false when today's are used up. Counts live in rateLimits and expire on their own.
  */
-export async function takeDailyAllowance(db: Db, what: string, userId: string, limit: number, now = new Date()) {
+export async function takeDailyAllowance(
+  db: Db,
+  what: string,
+  userId: string,
+  limit: number,
+  now = new Date(),
+) {
   if (limit <= 0) return false;
   const key = `${what}:${userId}:${istDay(now)}`;
   try {
-    await db.collection("rateLimits").updateOne(
-      { key, count: { $lt: limit } },
-      { $inc: { count: 1 }, $setOnInsert: { key, expiresAt: new Date(now.getTime() + 2 * 86400_000) } },
-      { upsert: true },
-    );
+    await db
+      .collection("rateLimits")
+      .updateOne(
+        { key, count: { $lt: limit } },
+        {
+          $inc: { count: 1 },
+          $setOnInsert: {
+            key,
+            expiresAt: new Date(now.getTime() + 2 * 86400_000),
+          },
+        },
+        { upsert: true },
+      );
     return true;
   } catch (err) {
     // At the limit the filter matches nothing, so the upsert tries to insert a second document
@@ -31,6 +45,16 @@ export async function takeDailyAllowance(db: Db, what: string, userId: string, l
 }
 
 /** Gives one allowance back (when the action it was taken for didn't happen). */
-export async function returnDailyAllowance(db: Db, what: string, userId: string, now = new Date()) {
-  await db.collection("rateLimits").updateOne({ key: `${what}:${userId}:${istDay(now)}`, count: { $gt: 0 } }, { $inc: { count: -1 } });
+export async function returnDailyAllowance(
+  db: Db,
+  what: string,
+  userId: string,
+  now = new Date(),
+) {
+  await db
+    .collection("rateLimits")
+    .updateOne(
+      { key: `${what}:${userId}:${istDay(now)}`, count: { $gt: 0 } },
+      { $inc: { count: -1 } },
+    );
 }

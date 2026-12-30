@@ -23,7 +23,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | Phase | Done | Total |
 |---|---|---|
 | 1. Video engine | 4 | 4 |
-| 2. Web app foundations | 4 | 8 |
+| 2. Web app foundations | 5 | 9 |
 | 3. Create a video | 10 | 14 |
 | 4. Library and home | 0 | 4 |
 | 5. Daily Picks | 0 | 4 |
@@ -31,7 +31,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | 7. Paid plans | 0 | 1 |
 | 8. Learning from results | 0 | 1 |
 | 9. Polish | 0 | 3 |
-| **All** | **18** | **44** |
+| **All** | **19** | **45** |
 
 **Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
@@ -56,7 +56,8 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F08 | Database: MongoDB connection, first 7 collections and indexes, health check | ✅ Done (connects to Atlas once gR gives the connection string) | PR #4 |
 | F09 | Sign in with Google, invite-only, private workspace created on first sign-in | ✅ Done (needs gR's Google sign-in keys to work on the server); safety fixes in review | PR #5, PR #8 |
 | F10 | Private workspace per user (nobody sees anyone else's data) | 🚧 Workspace is created at sign-in; per-workspace data rules come with the first saved data (F12) | PR #5 |
-| F44 | Sign in without Google (method waiting on gR: one-time email code suggested) | ⏳ Next after the sign-in safety fixes | |
+| F44 | Sign in with a one-time code by email (Google stays too; still invite-only) | ✅ Done (needs gR's Gmail app password to send codes) | PR #9 |
+| F45 | Sign in with a phone number and one-time SMS code | ⏳ Later (SMS costs per message; India needs DLT registration) | |
 | F11 | Admin Team screen: invite, remove, per-user limits | ⏳ Not started | |
 
 ### Phase 3. Create a video (Idea, Review storyboard, Generate)
@@ -127,6 +128,21 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F44 Sign in with an email code (PR #9, 30 Dec 2026)
+
+**In plain words:** on the sign-in page, under Continue with Google, an invited person can type their email and press **Send me a code**. A 6-digit code arrives by email; they type it and they're in. The same email always opens the same account, whether they used Google or a code. It's still invite-only, and Google sign-in stays.
+
+What was added
+- Codes work for 10 minutes and only once. Only the newest code works, five wrong guesses use it up, and one email can get at most 10 codes a day. Only a scrambled (hashed) copy of each code is stored.
+- Sending uses any email account that can send mail (SMTP). For now that's free with your own Gmail and an app password (about 500 emails a day); steps are in deploy/README.md. With a domain later, a service like Brevo or Resend can send from codes@yapsplain.ai by changing two settings.
+- The code store is built so a phone number can use it later (F45).
+- If email sending isn't set up, the email option is simply hidden.
+- After code review and hand testing: guesses sent all at once still get only 5 tries; asking many times at once leaves one code; a code (or a link with one) only works in the browser that asked for it; everyone sees the same "If this email is invited, we've sent a code" page, so it doesn't reveal who is invited; asking for a code changes nothing in anyone's account; a typo keeps you on the code page; a pasted "123 456" works; someone who joined by code gets their name and photo from Google the first time they use it.
+
+How it was checked
+- 79 tests pass, including: a code works once, only the newest works, five wrong guesses use it up (also when 41 arrive at once), asking 10 times at once leaves one code, someone else's code doesn't work, and asking for a code changes nothing.
+- In a browser on a phone size, with a local test mail server: an uninvited email got "This account isn't invited yet"; an invited one got the code email, a wrong code showed "That code didn't work or has expired", and the right code then signed in and went to the page they wanted (/explainers), creating their account and workspace and using up their invite.
 
 ### F09 follow-up: sign-in safety fixes (PR #8, 30 Dec 2026)
 

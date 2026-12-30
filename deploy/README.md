@@ -37,6 +37,16 @@ In the repo: **Settings > Secrets and variables > Actions > New repository secre
 - `ADMIN_EMAIL`: your own Google email; you become the first admin and can invite others
 - `GEMINI_API_KEY`: the same Gemini key you saved in Project settings (from https://aistudio.google.com/apikey)
 - `ELEVENLABS_API_KEY`: your ElevenLabs key (https://elevenlabs.io > Developers > API keys), for the voiceovers
+- Optional, for **sign in with an email code**: `EMAIL_SERVER` and `EMAIL_FROM` (see "Email codes" below)
+
+## Email codes (free, with your Gmail)
+Lets invited people sign in with a 6-digit code instead of Google. Gmail sends up to about 500 emails a day for free.
+1. Turn on 2-Step Verification for the Gmail account at https://myaccount.google.com/security.
+2. Open https://myaccount.google.com/apppasswords, type the name "Yapsplain" and press Create. Copy the 16-letter password (leave out the spaces).
+3. Save two secrets (on your Mac, put the same two lines in `apps/web/.env.local`):
+   - `EMAIL_SERVER`: `smtps://YOUR_GMAIL:THE16LETTERS@smtp.gmail.com:465` (with `%40` instead of `@` in your Gmail, for example `smtps://gr%40gmail.com:abcdabcdabcdabcd@smtp.gmail.com:465`)
+   - `EMAIL_FROM`: `Yapsplain <YOUR_GMAIL>`
+Codes then come from your Gmail address. Later, with a domain, a service such as Brevo or Resend can send from `codes@yapsplain.ai` instead: only these two values change.
 
 Then **Actions > Deploy > Run workflow**. When it finishes, the app is live at `https://<elastic-ip-with-dashes>.sslip.io` (for example `https://13-233-10-20.sslip.io`). Later, a domain such as `app.yapsplain.ai` can point at the IP; save it as the `SITE_ADDRESS` secret.
 
