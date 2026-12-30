@@ -113,17 +113,23 @@ async function callModel(model: string, apiKey: string, contents: unknown[]) {
       throw new GeminiUnavailable(detail);
     throw new Error(detail);
   }
-  const body = (await res.json()) as any;
+  let body: any;
+  try {
+    body = await res.json();
+  } catch (e) {
+    // The connection dropped (or timed out) while the answer was arriving.
+    throw new GeminiUnavailable(`Gemini ${model} answer was cut off: ${(e as Error).message}`);
+  }
   const blocked = body.promptFeedback?.blockReason;
   if (blocked)
     throw new Error(
       `Gemini refused this idea (${blocked}). Try wording it differently.`,
     );
   const candidate = body.candidates?.[0];
-  if (
-    candidate?.finishReason &&
-    !["STOP", "MAX_TOKENS"].includes(candidate.finishReason)
-  )
+  // Ran out of room before finishing the JSON: another model (or the next round) may manage it.
+  if (candidate?.finishReason === "MAX_TOKENS")
+    throw new GeminiUnavailable(`Gemini ${model} ran out of room before finishing the storyboard`);
+  if (candidate?.finishReason && candidate.finishReason !== "STOP")
     throw new Error(
       `Gemini stopped early (${candidate.finishReason}). Try wording the idea differently.`,
     );
@@ -135,10 +141,10 @@ async function callModel(model: string, apiKey: string, contents: unknown[]) {
 /** Tries the main model, then each fallback; if all are busy, waits and tries them once more. */
 async function callGemini(apiKey: string, contents: unknown[]) {
   const models = [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS])];
-  const rounds = [0, 20_000];
+  const rounds = [0, Number(process.env.GEMINI_RETRY_WAIT_MS ?? 20_000)];
   let last: unknown;
   for (const wait of rounds) {
-    if (wait) await new Promise((r) => setTimeout(r, wait));
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     for (const model of models) {
       try {
         return await callModel(model, apiKey, contents);

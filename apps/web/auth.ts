@@ -14,7 +14,10 @@ export const googleConfigured = () => Boolean(process.env.AUTH_GOOGLE_ID && proc
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: mongoAdapter(),
-  providers: [Google],
+  // Google proves the email is the person's, so an existing user with that email is linked to their
+  // Google account automatically. This also recovers a first sign-in that created the user but
+  // failed before the Google account was linked (otherwise Auth.js would refuse them for good).
+  providers: [Google({ allowDangerousEmailAccountLinking: true })],
   session: { strategy: "database", maxAge: 30 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
   pages: { signIn: "/signin", error: "/signin" },
   trustHost: true,

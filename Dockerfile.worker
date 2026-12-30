@@ -21,5 +21,7 @@ RUN [ "$SKIP_BROWSER" = 1 ] || (cd packages/remotion-root && npx remotion browse
 RUN mkdir -p /data/videos && chown -R ubuntu:ubuntu /data/videos /repo/packages/remotion-root
 ENV NODE_ENV=production VIDEO_DIR=/data/videos RENDER_CONCURRENCY=2
 USER ubuntu
+# Healthy while the worker loop or a job's heartbeat has touched the file in the last 2 minutes.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD test -n "$(find /tmp/worker-alive -mmin -2 2>/dev/null)" || exit 1
 WORKDIR /repo/packages/remotion-root
 CMD ["node_modules/.bin/tsx", "scripts/worker.ts"]

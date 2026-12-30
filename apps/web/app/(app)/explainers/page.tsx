@@ -16,9 +16,12 @@ const STATUS: Record<ExplainerStatus, { label: string; cls: string }> = {
   videoReady: { label: "Video ready", cls: "text-success" },
 };
 
-export default async function ExplainersPage() {
+const PAGE = 50;
+
+export default async function ExplainersPage({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
+  const { before } = await searchParams;
   const owner = await currentOwner();
-  const items = await listExplainers(await getDb(), owner.workspaceId);
+  const items = await listExplainers(await getDb(), owner.workspaceId, { limit: PAGE, before });
   return (
     <section className="flex flex-col gap-6">
       <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-cool lg:text-xs">Library</p>
@@ -28,6 +31,11 @@ export default async function ExplainersPage() {
           <Plus size={18} weight="bold" aria-hidden /> New video
         </Link>
       </div>
+      {before && (
+        <Link href="/explainers" className="text-[15px] text-muted underline underline-offset-4">
+          Back to the newest
+        </Link>
+      )}
       {items.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-md border border-dashed border-line bg-surface p-8">
           <p className="text-[17px]">No explainers yet.</p>
@@ -39,7 +47,7 @@ export default async function ExplainersPage() {
             <li key={e._id.toHexString()}>
               <Link href={`/explainers/${e._id.toHexString()}`} className="flex h-full flex-col gap-2 rounded-md border border-line bg-surface p-5 hover:border-primary">
                 <span className={`font-mono text-[11px] uppercase tracking-[0.1em] ${STATUS[e.status].cls}`}>{STATUS[e.status].label}</span>
-                <span className="font-display text-2xl uppercase leading-none">{e.title}</span>
+                <span className="font-display text-2xl uppercase leading-none [overflow-wrap:anywhere]">{e.title}</span>
                 <span className="text-[13px] text-muted">
                   {e.createdAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
                 </span>
@@ -47,6 +55,14 @@ export default async function ExplainersPage() {
             </li>
           ))}
         </ul>
+      )}
+      {items.length === PAGE && (
+        <Link
+          href={`/explainers?before=${items[items.length - 1]._id.toHexString()}`}
+          className="inline-flex min-h-12 items-center self-start rounded-md border border-line px-5 font-semibold"
+        >
+          Older explainers
+        </Link>
       )}
     </section>
   );

@@ -16,6 +16,7 @@ import {
   finishRender,
   getDb,
   reportRender,
+  requeueVideo,
   type Explainer,
 } from "@yap/db";
 import { ScenePlan } from "@yap/scene-schema";
@@ -28,12 +29,22 @@ import { renderVideo } from "./renderer";
 const VIDEO_DIR = path.resolve(process.env.VIDEO_DIR ?? "videos");
 const POLL_MS = 5000;
 let stopping = false;
+/** Touched while the worker is healthy; Docker's health check reads its age. */
+const ALIVE_FILE = "/tmp/worker-alive";
+const alive = () => {
+  try {
+    fs.writeFileSync(ALIVE_FILE, String(Date.now()));
+  } catch {}
+};
 
 function friendly(err: unknown) {
   const msg = err instanceof Error ? err.message : String(err);
-  if (msg.includes("ELEVENLABS_API_KEY")) return "Voiceovers aren't switched on for this server yet (the voice key is missing).";
-  if (/ElevenLabs (401|402|403)/.test(msg)) return "The voice service refused the request (check the ElevenLabs plan or key).";
-  if (/ElevenLabs/.test(msg)) return "The voice service is busy. Please try again in a minute.";
+  if (msg.includes("ELEVENLABS_API_KEY"))
+    return "Voiceovers aren't switched on for this server yet (the voice key is missing).";
+  if (/ElevenLabs (401|402|403)/.test(msg))
+    return "The voice service refused the request (check the ElevenLabs plan or key).";
+  if (/ElevenLabs/.test(msg))
+    return "The voice service is busy. Please try again in a minute.";
   return "Something went wrong while making the video. Please try again.";
 }
 
@@ -46,15 +57,26 @@ async function make(e: Explainer) {
   const voice = VOICES[e.voice ?? "sarah"];
   const t0 = Date.now();
   // Voice: first 30% of the progress bar. Render: the rest.
-  await reportRender(db, e._id, "Recording the voiceover", 0.02);
+  await reportRender(db, e._id, "Recording the voiceover", 0.02).catch(
+    () => {},
+  );
   const { voices, chars } = await voicePlanToFiles(plan, dir, {
     voiceId: voice.elevenLabsId,
     reuse: true,
-    onScene: (done, total) => reportRender(db, e._id, "Recording the voiceover", 0.3 * (done / total)),
+    onScene: (done, total) =>
+      reportRender(
+        db,
+        e._id,
+        "Recording the voiceover",
+        0.3 * (done / total),
+      ).catch(() => {}),
   });
-  const input = buildRenderInput(plan, voices, { theme: e.theme ?? "light", libraryVersion: LIBRARY_VERSION });
+  const input = buildRenderInput(plan, voices, {
+    theme: e.theme ?? "light",
+    libraryVersion: LIBRARY_VERSION,
+  });
   fs.writeFileSync(path.join(dir, "render-input.json"), JSON.stringify(input));
-  await reportRender(db, e._id, "Animating the scenes", 0.3);
+  await reportRender(db, e._id, "Animating the scenes", 0.3).catch(() => {});
   const file = path.join(rel, "video.mp4");
   const tmp = path.join(dir, "video.tmp.mp4");
   let last = 0;
@@ -65,13 +87,17 @@ async function make(e: Explainer) {
     onProgress: (p) => {
       if (p - last < 0.02 && p < 1) return;
       last = p;
-      void reportRender(db, e._id, "Animating the scenes", 0.3 + 0.7 * p);
+      reportRender(db, e._id, "Animating the scenes", 0.3 + 0.7 * p).catch(
+        () => {},
+      );
     },
   });
   fs.renameSync(tmp, path.join(VIDEO_DIR, file));
   const seconds = input.durationInFrames / 30;
   await finishRender(db, e._id, { file, seconds });
-  console.log(`[worker] ${id} ready: ${seconds.toFixed(1)} s video, ${chars} voice characters, made in ${Math.round((Date.now() - t0) / 1000)} s`);
+  console.log(
+    `[worker] ${id} ready: ${seconds.toFixed(1)} s video, ${chars} voice characters, made in ${Math.round((Date.now() - t0) / 1000)} s`,
+  );
 }
 
 async function loop() {
@@ -81,9 +107,13 @@ async function loop() {
   console.log(`[worker] ready, videos in ${VIDEO_DIR}`);
   // Anything left "rendering" by a previous run has no live worker; the heartbeat check frees it.
   while (!stopping) {
+    alive();
     await failStaleRenders(db).catch(() => {});
     const job = await claimNextVideo(db).catch((err) => {
-      console.error("[worker] queue check failed:", err instanceof Error ? err.message : err);
+      console.error(
+        "[worker] queue check failed:",
+        err instanceof Error ? err.message : err,
+      );
       return null;
     });
     if (!job) {
@@ -91,19 +121,51 @@ async function loop() {
       continue;
     }
     // Keep the heartbeat fresh even while one step (like bundling) runs long.
-    const beat = setInterval(() => void db.collection("explainers").updateOne({ _id: job._id, status: "rendering" }, { $set: { renderHeartbeatAt: new Date() } }), 30_000);
+    const beat = setInterval(() => {
+      alive();
+      db.collection("explainers")
+        .updateOne(
+          { _id: job._id, status: "rendering" },
+          { $set: { renderHeartbeatAt: new Date() } },
+        )
+        .catch((err) =>
+          console.warn(
+            "[worker] heartbeat failed:",
+            err instanceof Error ? err.message : err,
+          ),
+        );
+    }, 30_000);
     try {
       console.log(`[worker] making ${job._id.toHexString()} "${job.title}"`);
+      current = job;
       await make(job);
     } catch (err) {
+      if (stopping) break;
       console.error(`[worker] ${job._id.toHexString()} failed:`, err);
       await failRender(db, job._id, friendly(err)).catch(() => {});
     } finally {
+      current = null;
       clearInterval(beat);
     }
   }
   process.exit(0);
 }
 
-for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => (stopping = true));
+let current: Explainer | null = null;
+// On a deploy (SIGTERM), put the video being made back at the front of the queue so the new
+// worker starts it again, instead of leaving it failed.
+for (const sig of ["SIGINT", "SIGTERM"] as const)
+  process.on(sig, () => {
+    if (stopping) return;
+    stopping = true;
+    if (!current) return process.exit(0);
+    const id = current._id;
+    console.log(
+      `[worker] stopping; putting ${id.toHexString()} back in the queue`,
+    );
+    void getDb()
+      .then((db) => requeueVideo(db, id))
+      .catch(() => {})
+      .finally(() => process.exit(0));
+  });
 void loop();

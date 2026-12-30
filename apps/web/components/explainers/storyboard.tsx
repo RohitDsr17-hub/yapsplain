@@ -47,7 +47,7 @@ export function Storyboard({ plan }: { plan: ScenePlan }) {
             <span className="font-display text-4xl leading-none text-primary">{String(i + 1).padStart(2, "0")}</span>
             <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-cool">{KIND[scene.component]}</span>
           </div>
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3 [overflow-wrap:anywhere]">
             {scene.onScreenText && <p className="font-display text-2xl uppercase leading-none">{scene.onScreenText}</p>}
             <p className="text-[17px] leading-relaxed">{scene.narration}</p>
             {visualSummary(scene).length > 0 && (

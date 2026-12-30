@@ -54,25 +54,25 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F06 | App shell: sidebar and top bar on laptop, bottom tab bar on phone, empty page for each section | ✅ Done | PR #3 |
 | F07 | Own server on AWS: Docker image, HTTPS, auto-deploy on every merge | 🙋 Built, needs gR's AWS account to go live | PR #4 |
 | F08 | Database: MongoDB connection, first 7 collections and indexes, health check | ✅ Done (connects to Atlas once gR gives the connection string) | PR #4 |
-| F09 | Sign in with Google, invite-only, private workspace created on first sign-in | ✅ Done (needs gR's Google sign-in keys to work on the server) | PR #6 |
-| F10 | Private workspace per user (nobody sees anyone else's data) | 🚧 Workspace is created at sign-in; per-workspace data rules come with the first saved data (F12) | PR #6 |
+| F09 | Sign in with Google, invite-only, private workspace created on first sign-in | ✅ Done (needs gR's Google sign-in keys to work on the server) | PR #5 |
+| F10 | Private workspace per user (nobody sees anyone else's data) | 🚧 Workspace is created at sign-in; per-workspace data rules come with the first saved data (F12) | PR #5 |
 | F11 | Admin Team screen: invite, remove, per-user limits | ⏳ Not started | |
 
 ### Phase 3. Create a video (Idea, Review storyboard, Generate)
 
 | # | Feature | Status | Proof |
 |---|---|---|---|
-| F12 | New idea screen (type your idea) | ✅ Done | next PR |
+| F12 | New idea screen (type your idea) | ✅ Done | PR #5 |
 | F13 | Speak your idea (speech to text) | ⏳ Not started | |
-| F14 | Background jobs, so long steps run safely | ✅ Done for storyboards (runs inside our server; Inngest not needed on our own server) | next PR |
-| F15 | Storyboard generation, with a "Still planning" screen | ✅ Done | next PR |
+| F14 | Background jobs, so long steps run safely | ✅ Done for storyboards (runs inside our server; Inngest not needed on our own server) | PR #5 |
+| F15 | Storyboard generation, with a "Still planning" screen | ✅ Done | PR #5 |
 | F16 | Review storyboard: approve, edit, ask AI for changes | ⏳ Not started | |
-| F17 | Voice picker (Sarah, George for now) | ✅ Done (with a Light or Dark look) | next PR |
-| F18 | Voiceover and captions step | ✅ Done | next PR |
-| F19 | File storage | ✅ Videos are kept on the server's disk for now; cloud storage (S3 or R2) when we outgrow it | next PR |
-| F20 | Making the video (rendering) | ✅ Done on our own server (video maker container). Remotion Lambda can be switched in later | next PR |
-| F21 | Render queue: fair turns, limits, stuck-render checks | 🚧 One at a time, oldest first, stuck renders freed, 3 free videos enforced. Per-person turns and daily limits still to do | next PR |
-| F22 | Watch and download the finished video | ✅ Done | next PR |
+| F17 | Voice picker (Sarah, George for now) | ✅ Done (with a Light or Dark look) | PR #5 |
+| F18 | Voiceover and captions step | ✅ Done | PR #5 |
+| F19 | File storage | ✅ Videos are kept on the server's disk for now; cloud storage (S3 or R2) when we outgrow it | PR #5 |
+| F20 | Making the video (rendering) | ✅ Done on our own server (video maker container). Remotion Lambda can be switched in later | PR #5 |
+| F21 | Render queue: fair turns, limits, stuck-render checks | 🚧 One at a time, oldest first; stuck or interrupted renders handled; 3 free videos, a daily video limit per person (default 10) and 20 storyboards a day enforced. Fair turns between people still to do | PR #5 |
+| F22 | Watch and download the finished video | ✅ Done | PR #5 |
 
 ### Phase 4. Library and home
 
@@ -137,6 +137,7 @@ How it was checked
 - 41 tests pass, including the queue (oldest first, only ready storyboards, nobody else's), stuck renders being freed, and the free-video limit (3 for members, none for admins).
 - End to end in a browser with real Gemini and ElevenLabs: "What causes the seasons?" became a 65-second video with George's voice in the Dark look, made in 3 minutes 49 seconds. It played in the page and supported seeking. Signed-out requests for the video got "401".
 - Both production images were built here and started: the web app reported a healthy database, and the worker connected and rendered a frame.
+- After code review and hand testing (30 Dec): a remade video gets a new address, so browsers never show the old one, and the last good video stays watchable while a remake runs or if it fails. The video maker survives a database restart mid-video. A deploy puts the video being made back in the queue. Deploys now also check that the video maker is healthy. Temporary render files are deleted. There are daily limits for storyboards and videos. Signing in again recovers a half-finished first sign-in. The Explainers list has pages, long titles wrap, and the app has an icon. 49 tests pass, including the Gemini fallbacks and daily limits. A remake was checked end to end: the old video kept playing during it, MongoDB was restarted mid-render, the voice was reused (0 new characters), and the video came out with a new address.
 
 ### F12 + F14 + F15 Idea to storyboard (30 Dec 2026)
 
@@ -152,7 +153,7 @@ How it was checked
 - 34 tests pass, including real-database tests showing that another workspace can't see your explainer, and that planning, failing, retrying and finishing all work.
 - End to end in a browser with the real Gemini: "What causes the seasons?" gave a 7-scene, about 68-second storyboard in 36 seconds. An earlier run while Gemini was overloaded showed the "AI is busy" message and Try again button.
 
-### F09 Sign in with Google (PR #6, 30 Dec 2026)
+### F09 Sign in with Google (PR #5, 30 Dec 2026)
 
 **In plain words:** the app now has a front door. Everyone signs in with Google, and only invited people get in (plus the admin, set by `ADMIN_EMAIL`). On first sign-in, the person gets their own private workspace. Everyone else sees "This Google account isn't invited yet". Team is visible to admins only. Settings shows who is signed in and has a Sign out button.
 

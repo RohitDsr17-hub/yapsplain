@@ -27,12 +27,13 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
     freeLeft === null ? undefined : freeLeft > 0 ? `Uses 1 of your free videos (${freeLeft} of ${FREE_VIDEO_LIMIT} left).` : `You've used your ${FREE_VIDEO_LIMIT} free videos.`;
   const defaults = { voice: explainer.voice ?? "sarah", theme: explainer.theme ?? "light" };
   const ahead = status === "videoQueued" && explainer.queuedAt ? await queuePosition(db, explainer.queuedAt) : 0;
+  const videoVersion = explainer.videoFinishedAt?.getTime() ?? 0;
   const stepLabel = status === "videoReady" ? "Step 4 of 4 · Watch and download" : hasPlan && status !== "planReady" ? "Step 3 of 4 · Make the video" : "Step 2 of 4 · Storyboard";
 
   return (
     <section className="flex max-w-4xl flex-col gap-6">
       <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-cool lg:text-xs">{stepLabel}</p>
-      <h1 className="font-display text-[clamp(36px,6vw,56px)] uppercase leading-[0.95]">{explainer.title}</h1>
+      <h1 className="font-display text-[clamp(36px,6vw,56px)] uppercase leading-[0.95] [overflow-wrap:anywhere]">{explainer.title}</h1>
 
       {explainer.status === "planning" && (
         <StillPlanning startedAt={(explainer.planStartedAt ?? explainer.createdAt).toISOString()} idea={explainer.idea} />
@@ -50,29 +51,6 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
         </div>
       )}
 
-      {status === "videoReady" && (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <video
-            controls
-            playsInline
-            preload="metadata"
-            src={`/api/explainers/${id}/video`}
-            className="aspect-[9/16] w-full max-w-sm rounded-md border border-line bg-black"
-          />
-          <div className="flex flex-col gap-3">
-            <p className="font-mono text-[12px] uppercase tracking-[0.1em] text-muted">
-              {Math.round(explainer.videoSeconds ?? 0)} seconds · {explainer.voice === "george" ? "George" : "Sarah"} · {explainer.theme === "dark" ? "Dark" : "Light"}
-            </p>
-            <a
-              href={`/api/explainers/${id}/video?download=1`}
-              className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 font-semibold uppercase tracking-wide text-on-primary"
-            >
-              Download MP4
-            </a>
-          </div>
-        </div>
-      )}
-
       {(status === "videoQueued" || status === "rendering") && (
         <MakingVideo step={explainer.renderStep ?? "Waiting for its turn"} progress={explainer.renderProgress ?? 0} ahead={ahead} />
       )}
@@ -85,6 +63,30 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
 
       {status === "renderFailed" && <MakeVideoForm id={id} note="Trying again doesn't use another free video." retry defaults={defaults} />}
 
+      {explainer.videoFile && (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            src={`/api/explainers/${id}/video?v=${videoVersion}`}
+            className="aspect-[9/16] w-full max-w-sm rounded-md border border-line bg-black"
+          />
+          <div className="flex flex-col gap-3">
+            {status !== "videoReady" && <p className="font-mono text-[12px] uppercase tracking-[0.1em] text-cool">Your last video</p>}
+            <p className="font-mono text-[12px] uppercase tracking-[0.1em] text-muted">
+              {Math.round(explainer.videoSeconds ?? 0)} seconds · {explainer.voice === "george" ? "George" : "Sarah"} · {explainer.theme === "dark" ? "Dark" : "Light"}
+            </p>
+            <a
+              href={`/api/explainers/${id}/video?v=${videoVersion}&download=1`}
+              className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 font-semibold uppercase tracking-wide text-on-primary"
+            >
+              Download MP4
+            </a>
+          </div>
+        </div>
+      )}
+
       {plan?.success && (
         <>
           {status !== "planReady" && <h2 className="mt-4 font-display text-3xl uppercase leading-none">Storyboard</h2>}
@@ -95,7 +97,7 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
           <Storyboard plan={plan.data} />
           {status === "planReady" && <MakeVideoForm id={id} note={freeNote} defaults={defaults} />}
           {status === "videoReady" && (
-            <MakeVideoForm id={id} note={freeNote ? `Making it again ${freeNote.charAt(0).toLowerCase()}${freeNote.slice(1)}` : undefined} defaults={defaults} />
+            <MakeVideoForm id={id} note={freeLeft === null ? undefined : freeLeft > 0 ? `Making it again uses 1 of your free videos (${freeLeft} of ${FREE_VIDEO_LIMIT} left).` : `You've used your ${FREE_VIDEO_LIMIT} free videos.`} defaults={defaults} />
           )}
         </>
       )}

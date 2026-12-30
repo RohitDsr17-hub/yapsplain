@@ -8,7 +8,9 @@ export function MakingVideo({ step, progress, ahead }: { step: string; progress:
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   // The button that starts a video sits at the bottom of a long storyboard: bring the progress into view.
-  useEffect(() => box.current?.scrollIntoView({ behavior: "smooth", block: "center" }), []);
+  useEffect(() => {
+    box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
   useEffect(() => {
     const poll = setInterval(() => router.refresh(), 4000);
     return () => clearInterval(poll);

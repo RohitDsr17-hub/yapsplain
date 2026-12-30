@@ -25,15 +25,17 @@ export function startPlanning(id: ObjectId, idea: string) {
   if (running.has(key)) return;
   running.add(key);
   void (async () => {
-    const db = await getDb();
     try {
+      const db = await getDb();
       const started = Date.now();
       const r = await planFromIdea(idea);
       await savePlan(db, id, { plan: r.plan, title: r.plan.title, attempts: r.attempts, model: r.model });
       console.log(`[planning] ${key} ready in ${Math.round((Date.now() - started) / 1000)}s (${r.model}, ${r.attempts} attempt(s))`);
     } catch (err) {
       console.error(`[planning] ${key} failed:`, err instanceof Error ? err.message : err);
-      await failPlan(db, id, friendlyPlanError(err)).catch(() => {});
+      await getDb()
+        .then((db) => failPlan(db, id, friendlyPlanError(err)))
+        .catch(() => {});
     } finally {
       running.delete(key);
     }

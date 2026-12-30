@@ -32,6 +32,8 @@ services:
       - videos:/data/videos
     # Chrome needs more shared memory than Docker's 64 MB default.
     shm_size: 1gb
+    # On a deploy the worker puts the video it was making back in the queue; give it time to.
+    stop_grace_period: 30s
 
   caddy:
     image: caddy:2

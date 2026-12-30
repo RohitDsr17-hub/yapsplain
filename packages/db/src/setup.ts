@@ -25,7 +25,7 @@ export const COLLECTIONS: Record<string, IndexDescription[]> = {
   ],
   appSettings: [],
   explainers: [
-    { key: { workspaceId: 1, createdAt: -1 }, name: "workspace_recent" },
+    { key: { workspaceId: 1, _id: -1 }, name: "workspace_newest" },
     { key: { status: 1, planStartedAt: 1 }, name: "status_planStarted" },
     { key: { status: 1, queuedAt: 1 }, name: "status_queued" },
   ],

@@ -16,7 +16,6 @@ One-time setup, about 20 minutes, all in a browser. After it, every merge to `ma
    - Name `yapsplain`, image **Ubuntu Server 24.04 LTS**, type **t3.medium** (2 vCPUs, 4 GB memory: the web app plus the video maker, which renders one video at a time, about 5 minutes each). Storage: **30 GB** gp3, for the finished videos.
    - Key pair: **Create new key pair**, name `yapsplain`, type RSA, format `.pem`. It downloads; keep it safe.
    - Network: allow **SSH**, **HTTPS** and **HTTP** from the internet.
-   - Storage: **20 GB**.
    - Advanced details > **User data**: paste the whole of `deploy/server-setup.sh`.
    - Launch.
 4. EC2 > **Elastic IPs > Allocate**, then **Associate** it with the `yapsplain` instance. This IP is the server's permanent address.
@@ -37,6 +36,7 @@ In the repo: **Settings > Secrets and variables > Actions > New repository secre
 - `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`: from step 3
 - `ADMIN_EMAIL`: your own Google email; you become the first admin and can invite others
 - `GEMINI_API_KEY`: the same Gemini key you saved in Project settings (from https://aistudio.google.com/apikey)
+- `ELEVENLABS_API_KEY`: your ElevenLabs key (https://elevenlabs.io > Developers > API keys), for the voiceovers
 
 Then **Actions > Deploy > Run workflow**. When it finishes, the app is live at `https://<elastic-ip-with-dashes>.sslip.io` (for example `https://13-233-10-20.sslip.io`). Later, a domain such as `app.yapsplain.ai` can point at the IP; save it as the `SITE_ADDRESS` secret.
 

@@ -42,7 +42,7 @@ export function StillPlanning({ startedAt, idea }: { startedAt: string; idea: st
       <p className="relative mt-6 max-w-xl text-[15px] opacity-70">
         This usually takes one to five minutes. You can leave this page and come back; it keeps going.
       </p>
-      <p className="relative mt-4 line-clamp-2 max-w-xl text-[15px] italic opacity-60">&ldquo;{idea}&rdquo;</p>
+      <p className="relative mt-4 line-clamp-2 max-w-xl text-[15px] italic opacity-60 [overflow-wrap:anywhere]">&ldquo;{idea}&rdquo;</p>
     </div>
   );
 }

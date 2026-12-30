@@ -44,6 +44,8 @@ export interface Explainer {
   /** Path of the MP4 relative to VIDEO_DIR. */
   videoFile?: string | null;
   videoSeconds?: number | null;
+  /** When the current video file was finished; part of its URL so browsers don't show an old one. */
+  videoFinishedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -85,8 +87,14 @@ export async function getExplainer(db: Db, workspaceId: ObjectId, id: string) {
   return _id ? col(db).findOne({ _id, workspaceId }) : null;
 }
 
-export async function listExplainers(db: Db, workspaceId: ObjectId, limit = 50) {
-  return col(db).find({ workspaceId }).sort({ createdAt: -1 }).limit(limit).toArray();
+/** Newest first, a page at a time: pass the last id of a page as `before` to get the next one. */
+export async function listExplainers(db: Db, workspaceId: ObjectId, opts: { limit?: number; before?: string } = {}) {
+  const before = opts.before ? parseId(opts.before) : null;
+  return col(db)
+    .find({ workspaceId, ...(before ? { _id: { $lt: before } } : {}) })
+    .sort({ _id: -1 })
+    .limit(opts.limit ?? 50)
+    .toArray();
 }
 
 export async function savePlan(db: Db, id: ObjectId, result: { plan: unknown; title?: string; attempts: number; model?: string }) {
@@ -183,7 +191,17 @@ export async function reportRender(db: Db, id: ObjectId, step: string, progress:
 export async function finishRender(db: Db, id: ObjectId, video: { file: string; seconds: number }) {
   await col(db).updateOne(
     { _id: id, status: "rendering" },
-    { $set: { status: "videoReady", videoFile: video.file, videoSeconds: video.seconds, renderStep: null, renderProgress: 1, updatedAt: new Date() } },
+    {
+      $set: {
+        status: "videoReady",
+        videoFile: video.file,
+        videoSeconds: video.seconds,
+        videoFinishedAt: new Date(),
+        renderStep: null,
+        renderProgress: 1,
+        updatedAt: new Date(),
+      },
+    },
   );
 }
 
@@ -203,4 +221,12 @@ export async function failStaleRenders(db: Db, now = new Date()) {
 /** How many videos are ahead of this one in the queue. */
 export async function queuePosition(db: Db, queuedAt: Date) {
   return col(db).countDocuments({ status: { $in: ["videoQueued", "rendering"] }, queuedAt: { $lt: queuedAt } });
+}
+
+/** Put a video that was interrupted by a deploy back at the front of the queue. */
+export async function requeueVideo(db: Db, id: ObjectId) {
+  await col(db).updateOne(
+    { _id: id, status: "rendering" },
+    { $set: { status: "videoQueued", renderStep: "Waiting for its turn", renderProgress: 0, renderStartedAt: null, renderHeartbeatAt: null, updatedAt: new Date() } },
+  );
 }
