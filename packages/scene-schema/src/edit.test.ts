@@ -68,6 +68,12 @@ describe("repairCues spreads visuals over the new words", () => {
       }
     }
   });
+  it("never points a cue past the 5th time a word is said", () => {
+    const text = "go go go go go go go go go go and then rest";
+    for (const scene of plan.scenes) {
+      for (const c of repairCues(text, scene.cues)) expect(c.occurrence ?? 1).toBeLessThanOrEqual(5);
+    }
+  });
   it("refuses an edit that makes the video far too long", () => {
     let p = plan;
     const long = "Water keeps moving around our planet in a never ending loop of change and wonder for us. ".repeat(4).trim().slice(0, 400);

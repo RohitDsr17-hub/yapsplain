@@ -141,6 +141,18 @@ describe.skipIf(!url)("storyboard review (real MongoDB)", () => {
     expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 3 }, title: "Bees", revisionError: null });
   });
 
+  it("stores a change request or error starting with $ as plain text", async () => {
+    const { startRevision, failRevision } = await import("./explainers");
+    const e = await createExplainer(db, me, "How do bees make honey from flowers?");
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    for (const text of ["$500 example please", "$idea", "$$ROOT"]) {
+      const job = await startRevision(db, me.workspaceId, e._id, text);
+      expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.revisionRequest).toBe(text);
+      await failRevision(db, e._id, job!.jobId, text);
+      expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.revisionError).toBe(text);
+    }
+  });
+
   it("a failed change puts back a finished video's status, and a failed video's next try stays free", async () => {
     const { startRevision, failRevision, saveEditedPlan, queueVideo, claimNextVideo, failRender, finishRender } = await import("./explainers");
     const e = await createExplainer(db, me, "How does a rainbow form in the sky?");

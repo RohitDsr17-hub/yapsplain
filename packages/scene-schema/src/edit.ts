@@ -1,4 +1,12 @@
-import { ScenePlan, checkPlan, estimateSeconds, normalizeWord, wordsOf, type Cue, type Scene } from "./plan";
+import {
+  ScenePlan,
+  checkPlan,
+  estimateSeconds,
+  normalizeWord,
+  wordsOf,
+  type Cue,
+  type Scene,
+} from "./plan";
 
 export interface SceneEdit {
   narration: string;
@@ -30,22 +38,43 @@ export function repairCues(narration: string, cues: Cue[]): Cue[] {
     const lo = Math.min(prev + 1, last);
     const hi = Math.min(last, Math.max(lo, room));
     const target = Math.min(Math.max(ideal, lo), hi);
+    // A cue can point at most at the 5th time a word is said.
+    const occ = (i: number) =>
+      words.slice(0, i + 1).filter((x) => x === words[i]).length;
     // Nearest word of 4+ letters within [lo, hi]; otherwise the target itself.
     let pos = target;
     for (let d = 0; d <= hi - lo; d++) {
-      const cand = [target + d, target - d].find((i) => i >= lo && i <= hi && !used.has(i) && words[i]!.length >= 4);
+      const cand = [target + d, target - d].find(
+        (i) =>
+          i >= lo &&
+          i <= hi &&
+          !used.has(i) &&
+          words[i]!.length >= 4 &&
+          occ(i) <= 5,
+      );
       if (cand !== undefined) {
         pos = cand;
         break;
       }
     }
     pos = Math.min(pos, last);
+    if (occ(pos) > 5) {
+      for (let i = lo; i <= last; i++)
+        if (!used.has(i) && occ(i) <= 5) {
+          pos = i;
+          break;
+        }
+    }
     used.add(pos);
     prev = pos;
     const word = words[pos]!;
     const occurrence = words.slice(0, pos + 1).filter((x) => x === word).length;
     const { occurrence: _drop, ...rest } = cue;
-    return { ...rest, onWord: word.slice(0, 30), ...(occurrence > 1 ? { occurrence } : {}) };
+    return {
+      ...rest,
+      onWord: word.slice(0, 30),
+      ...(occurrence > 1 ? { occurrence } : {}),
+    };
   });
 }
 
@@ -56,19 +85,29 @@ export const HARD_MAX_SECONDS = 120;
  * Applies a hand edit to one scene. Returns the new plan, or the problems that stop it
  * (length problems are reported as warnings instead, so a person can still make it shorter or longer).
  */
-export function editScene(plan: ScenePlan, sceneId: string, edit: SceneEdit): { plan?: ScenePlan; problems: string[]; warnings: string[] } {
+export function editScene(
+  plan: ScenePlan,
+  sceneId: string,
+  edit: SceneEdit,
+): { plan?: ScenePlan; problems: string[]; warnings: string[] } {
   const index = plan.scenes.findIndex((s) => s.id === sceneId);
-  if (index < 0) return { problems: ["That scene no longer exists."], warnings: [] };
+  if (index < 0)
+    return { problems: ["That scene no longer exists."], warnings: [] };
   const old = plan.scenes[index]!;
   const narration = edit.narration.replace(/\s+/g, " ").trim();
   const head = edit.onScreenText?.trim();
   const scene = {
     ...old,
     narration,
-    ...(edit.onScreenText === undefined ? {} : { onScreenText: head || undefined }),
+    ...(edit.onScreenText === undefined
+      ? {}
+      : { onScreenText: head || undefined }),
     cues: repairCues(narration, old.cues),
   } as Scene;
-  const next = { ...plan, scenes: plan.scenes.map((s, i) => (i === index ? scene : s)) };
+  const next = {
+    ...plan,
+    scenes: plan.scenes.map((s, i) => (i === index ? scene : s)),
+  };
   const parsed = ScenePlan.safeParse(next);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -84,7 +123,11 @@ export function editScene(plan: ScenePlan, sceneId: string, edit: SceneEdit): { 
   const problems = checkPlan(parsed.data, { checkLength: false });
   const secs = Math.round(estimateSeconds(parsed.data));
   if (secs > HARD_MAX_SECONDS)
-    problems.unshift(`That would make the video about ${secs} seconds. Please keep it under ${HARD_MAX_SECONDS} (60 to 90 works best).`);
+    problems.unshift(
+      `That would make the video about ${secs} seconds. Please keep it under ${HARD_MAX_SECONDS} (60 to 90 works best).`,
+    );
   const warnings = checkPlan(parsed.data).filter((p) => !problems.includes(p));
-  return problems.length ? { problems, warnings } : { plan: parsed.data, problems: [], warnings };
+  return problems.length
+    ? { problems, warnings }
+    : { plan: parsed.data, problems: [], warnings };
 }
