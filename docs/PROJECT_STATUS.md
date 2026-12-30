@@ -132,8 +132,9 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 **In plain words:** on the New video screen, after typing an idea, you can press **Brainstorm with AI**. In a second or two it asks one or two questions that would change the video most (usually who it's for and what to focus on), each with answers you just tap, and offers three different angles: a working title and an opening line. Tap what fits, skip the rest, press **Add to my idea**, and your choices are added to the idea before you make the storyboard. **Other suggestions** gives a fresh set.
 
 What was added
-- A quick Gemini call with its own short instructions and answer shape. It uses a fast model first (Gemini 3.5 Flash Lite), then the backup models, waits at most 30 seconds per model, and doesn't make you wait for a second round.
+- A quick Gemini call with its own short instructions and answer shape. It uses a fast model first (Gemini 3.5 Flash Lite), then the backup models, waits at most 8 seconds per model and 20 seconds in all.
 - Up to 30 brainstorms a day per person (no limit for admins). You can always skip it and make the storyboard straight away.
+- After code review and hand testing: Add to my idea keeps anything you typed meanwhile; brainstorming again replaces the earlier angle and answers instead of stacking them; it warns instead of going past 2,000 characters; a failed "Other suggestions" or a lost connection shows a message and keeps your idea; a slightly-off AI answer is tidied, or the next model tries; it gives up after 20 seconds in all, so Make the storyboard never waits long behind it; the close button is a full phone-size target.
 
 How it was checked
 - Tests: the quick model is asked first, a busy one falls back to the next, it gives up after one round, and answers and the angle are combined into the idea correctly.

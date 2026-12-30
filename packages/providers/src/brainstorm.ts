@@ -1,18 +1,35 @@
 import { z } from "zod";
-import { GEMINI_FALLBACK_MODELS, GEMINI_MODEL, GeminiUnavailable, callGeminiWith } from "./gemini";
+import { tidyBrainstorm } from "./combine";
+import {
+  GEMINI_FALLBACK_MODELS,
+  GEMINI_MODEL,
+  GeminiUnavailable,
+  callGeminiWith,
+} from "./gemini";
 
 /** Brainstorming is a short answer, so a fast model goes first. */
-export const BRAINSTORM_MODEL = process.env.GEMINI_BRAINSTORM_MODEL ?? "gemini-3.5-flash-lite";
+export const BRAINSTORM_MODEL =
+  process.env.GEMINI_BRAINSTORM_MODEL ?? "gemini-3.5-flash-lite";
 
 export const Brainstorm = z.object({
   /** One or two short questions that would most change the video, each with 2 to 4 tappable answers. */
   questions: z
-    .array(z.object({ question: z.string().min(3).max(120), options: z.array(z.string().min(1).max(60)).min(2).max(4) }))
+    .array(
+      z.object({
+        question: z.string().min(3).max(120),
+        options: z.array(z.string().min(1).max(60)).min(2).max(4),
+      }),
+    )
     .min(1)
     .max(2),
   /** Three different ways to tell it: a working title and a one-line hook. */
   angles: z
-    .array(z.object({ title: z.string().min(3).max(80), hook: z.string().min(3).max(200) }))
+    .array(
+      z.object({
+        title: z.string().min(3).max(80),
+        hook: z.string().min(3).max(200),
+      }),
+    )
     .min(2)
     .max(3),
 });
@@ -25,13 +42,20 @@ const SCHEMA = {
       type: "array",
       items: {
         type: "object",
-        properties: { question: { type: "string" }, options: { type: "array", items: { type: "string" } } },
+        properties: {
+          question: { type: "string" },
+          options: { type: "array", items: { type: "string" } },
+        },
         required: ["question", "options"],
       },
     },
     angles: {
       type: "array",
-      items: { type: "object", properties: { title: { type: "string" }, hook: { type: "string" } }, required: ["title", "hook"] },
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, hook: { type: "string" } },
+        required: ["title", "hook"],
+      },
     },
   },
   required: ["questions", "angles"],
@@ -43,28 +67,46 @@ Return JSON:
 - angles: 3 clearly different ways to tell it. Each has a working title (under 60 characters) and a one-sentence hook the narrator could open with.
 Plain, friendly English. No emojis.`;
 
-export async function brainstormIdea(idea: string, apiKey = process.env.GEMINI_API_KEY): Promise<Brainstorm> {
+export async function brainstormIdea(
+  idea: string,
+  apiKey = process.env.GEMINI_API_KEY,
+): Promise<Brainstorm> {
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
-  const { text } = await callGeminiWith(apiKey, [{ role: "user", parts: [{ text: `My idea:\n\n${idea}` }] }], {
-    system: SYSTEM,
-    schema: SCHEMA,
-    temperature: 0.9,
-    // Quick models first; the person is waiting on the page.
-    models: [BRAINSTORM_MODEL, ...GEMINI_FALLBACK_MODELS.slice().reverse(), GEMINI_MODEL],
-    timeoutMs: 30_000,
-    secondRound: false,
-  });
-  try {
-    const parsed = Brainstorm.safeParse(JSON.parse(text));
-    if (parsed.success) return parsed.data;
-  } catch {}
-  throw new GeminiUnavailable("Gemini's brainstorm answer wasn't in the expected shape");
+  // Quick models first; the person is waiting on the page.
+  let models = [
+    ...new Set([
+      BRAINSTORM_MODEL,
+      ...GEMINI_FALLBACK_MODELS.slice().reverse(),
+      GEMINI_MODEL,
+    ]),
+  ];
+  // The page waits on this, and other actions queue behind it: stop trying after 20 s in all.
+  const end = Date.now() + 20_000;
+  while (models.length && end - Date.now() > 3_000) {
+    const { text, model } = await callGeminiWith(
+      apiKey,
+      [{ role: "user", parts: [{ text: `My idea:\n\n${idea}` }] }],
+      {
+        system: SYSTEM,
+        schema: SCHEMA,
+        temperature: 0.9,
+        models,
+        timeoutMs: 8_000,
+        totalMs: end - Date.now(),
+        secondRound: false,
+      },
+    );
+    try {
+      const parsed = Brainstorm.safeParse(tidyBrainstorm(JSON.parse(text)));
+      if (parsed.success) return parsed.data;
+    } catch {}
+    // An answer in the wrong shape: let the next model try.
+    console.warn(`[brainstorm] ${model} answered in the wrong shape`);
+    models = models.slice(models.indexOf(model) + 1);
+  }
+  throw new GeminiUnavailable(
+    "Gemini's brainstorm answer wasn't in the expected shape",
+  );
 }
 
-/** The idea, plus the person's answers and chosen angle, as one text for the storyboard step. */
-export function combineIdea(idea: string, answers: { question: string; answer: string }[], angle?: { title: string; hook: string }) {
-  const lines = [idea.trim()];
-  for (const a of answers) if (a.answer.trim()) lines.push(`${a.question.trim()} ${a.answer.trim()}`);
-  if (angle) lines.push(`Angle: ${angle.title.trim()}. Open with: ${angle.hook.trim()}`);
-  return lines.join("\n");
-}
+export { combineIdea } from "./combine";

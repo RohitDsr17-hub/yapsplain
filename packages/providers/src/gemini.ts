@@ -116,6 +116,8 @@ export interface CallConfig {
   models?: string[];
   /** How long one model may take. Defaults to the storyboard limit. */
   timeoutMs?: number;
+  /** Stop trying other models once this long has passed in all. */
+  totalMs?: number;
   /** Wait and try every model once more when all are busy (default true). */
   secondRound?: boolean;
 }
@@ -198,6 +200,7 @@ async function callGemini(
   cfg: CallConfig = storyboardConfig(),
   deadline = Infinity,
 ) {
+  if (cfg.totalMs) deadline = Math.min(deadline, Date.now() + cfg.totalMs);
   const models = [
     ...new Set(cfg.models ?? [GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]),
   ];
@@ -213,7 +216,8 @@ async function callGemini(
     }
     for (const model of models) {
       const left = deadline - Date.now();
-      if (left < 10_000) break;
+      // Not worth starting another model with only a few seconds left.
+      if (left < (cfg.totalMs ? 3_000 : 10_000)) break;
       try {
         return await callModel(model, apiKey, contents, {
           ...cfg,
