@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["packages/*/src", "scripts"]
+  "include": ["packages/*/src", "packages/*/scripts", "scripts"]
 }

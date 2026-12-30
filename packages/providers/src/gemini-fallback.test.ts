@@ -1,0 +1,63 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GEMINI_FALLBACK_MODELS, GEMINI_MODEL, planFromIdea } from "./gemini";
+
+const plan = readFileSync(fileURLToPath(new URL("../../remotion-root/src/storyboards/water-cycle.json", import.meta.url)), "utf8");
+const ok = (text = plan, finishReason = "STOP") =>
+  new Response(JSON.stringify({ candidates: [{ finishReason, content: { parts: [{ text }] } }] }), { status: 200 });
+const status = (code: number) => new Response(JSON.stringify({ error: { code } }), { status: code });
+const modelOf = (url: string) => /models\/([^:]+):/.exec(url)?.[1];
+
+describe("Gemini fallbacks", () => {
+  let calls: string[];
+  const answer = (fn: (model: string, n: number) => Response | Promise<Response>) =>
+    vi.stubGlobal("fetch", async (url: string) => {
+      const m = modelOf(url)!;
+      calls.push(m);
+      return fn(m, calls.length);
+    });
+  beforeEach(() => {
+    calls = [];
+    process.env.GEMINI_RETRY_WAIT_MS = "0";
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("uses the main model when it answers", async () => {
+    answer(() => ok());
+    const r = await planFromIdea("water cycle", "key");
+    expect(r.model).toBe(GEMINI_MODEL);
+    expect(calls).toEqual([GEMINI_MODEL]);
+  });
+
+  it("moves to the next model when one is busy, missing or rate-limited", async () => {
+    answer((m) => (m === GEMINI_MODEL ? status(503) : m === GEMINI_FALLBACK_MODELS[0] ? status(429) : ok()));
+    const r = await planFromIdea("water cycle", "key");
+    expect(r.model).toBe(GEMINI_FALLBACK_MODELS[1]);
+    expect(calls).toEqual([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]);
+  });
+
+  it("tries every model a second time before giving up", async () => {
+    answer(() => status(503));
+    await expect(planFromIdea("water cycle", "key")).rejects.toThrow(/503/);
+    expect(calls).toHaveLength(2 * (1 + GEMINI_FALLBACK_MODELS.length));
+  });
+
+  it("treats a cut-off answer or dropped connection as busy", async () => {
+    answer((_m, n) => (n === 1 ? ok("{", "MAX_TOKENS") : n === 2 ? new Response("{\"candid", { status: 200 }) : ok()));
+    const r = await planFromIdea("water cycle", "key");
+    expect(calls).toHaveLength(3);
+    expect(r.attempts).toBe(1);
+  });
+
+  it("does not switch models for a bad request or a refused idea", async () => {
+    answer(() => status(400));
+    await expect(planFromIdea("x", "key")).rejects.toThrow(/400/);
+    expect(calls).toHaveLength(1);
+    calls = [];
+    answer(() => new Response(JSON.stringify({ promptFeedback: { blockReason: "SAFETY" } })));
+    await expect(planFromIdea("x", "key")).rejects.toThrow(/refused/);
+    expect(calls).toHaveLength(1);
+  });
+});

@@ -1,4 +1,5 @@
-# Runs Yapsplain.ai on our own server: the web app plus Caddy, which serves it over HTTPS.
+# Runs Yapsplain.ai on our own server: the web app, the video maker (worker), and Caddy,
+# which serves the app over HTTPS.
 # On the server: cd /opt/yapsplain && docker compose -f deploy/docker-compose.yml up -d --build
 services:
   web:
@@ -10,8 +11,29 @@ services:
     image: yapsplain-web:latest
     restart: unless-stopped
     env_file: .env
+    environment:
+      VIDEO_DIR: /data/videos
+    volumes:
+      - videos:/data/videos:ro
     expose:
       - "3000"
+
+  # Voices storyboards and renders the MP4s, one video at a time.
+  worker:
+    build:
+      context: ..
+      dockerfile: ${WORKER_DOCKERFILE:-Dockerfile.worker}
+    image: yapsplain-worker:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      VIDEO_DIR: /data/videos
+    volumes:
+      - videos:/data/videos
+    # Chrome needs more shared memory than Docker's 64 MB default.
+    shm_size: 1gb
+    # On a deploy the worker puts the video it was making back in the queue; give it time to.
+    stop_grace_period: 30s
 
   caddy:
     image: caddy:2
@@ -30,5 +52,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  videos:
   caddy_data:
   caddy_config:

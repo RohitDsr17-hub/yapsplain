@@ -1,0 +1,110 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ObjectId, type Db } from "mongodb";
+import { closeClient, getClient } from "./client";
+import { createExplainer, failPlan, failStalePlanning, getExplainer, listExplainers, restartPlanning, savePlan, titleFromIdea } from "./explainers";
+import { ensureDatabase } from "./setup";
+
+describe("titleFromIdea", () => {
+  it("uses the first sentence, shortened", () => {
+    expect(titleFromIdea("Why is the sky blue? Explain for class 8.")).toBe("Why is the sky blue?");
+    expect(titleFromIdea("a".repeat(100))).toHaveLength(80);
+  });
+});
+
+const url = process.env.MONGODB_URI_TEST;
+describe.skipIf(!url)("explainers (real MongoDB)", () => {
+  let db: Db;
+  const dbName = `yap_explainers_${Date.now()}`;
+  const me = { workspaceId: new ObjectId(), userId: new ObjectId() };
+  const other = { workspaceId: new ObjectId(), userId: new ObjectId() };
+  beforeAll(async () => {
+    db = (await getClient(url)).db(dbName);
+    await ensureDatabase(db);
+  });
+  afterAll(async () => {
+    await db.dropDatabase();
+    await closeClient();
+  });
+
+  it("refuses ideas that are too short", async () => {
+    await expect(createExplainer(db, me, "short")).rejects.toThrow();
+  });
+
+  it("only the owner's workspace can see an explainer", async () => {
+    const e = await createExplainer(db, me, "  How do rainbows form after rain?  ");
+    expect(e).toMatchObject({ status: "planning", idea: "How do rainbows form after rain?" });
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).not.toBeNull();
+    expect(await getExplainer(db, other.workspaceId, e._id.toHexString())).toBeNull();
+    expect(await getExplainer(db, me.workspaceId, "not-an-id")).toBeNull();
+    expect((await listExplainers(db, other.workspaceId)).length).toBe(0);
+  });
+
+  it("goes planning -> failed -> retry -> ready", async () => {
+    const e = await createExplainer(db, me, "Why do we have day and night?");
+    await failPlan(db, e._id, "busy");
+    expect(await restartPlanning(db, other.workspaceId, e._id)).toBe(false);
+    expect(await restartPlanning(db, me.workspaceId, e._id)).toBe(true);
+    await savePlan(db, e._id, { plan: { title: "Day and night", scenes: [] }, title: "Day and night", attempts: 1, model: "m" });
+    const saved = await getExplainer(db, me.workspaceId, e._id.toHexString());
+    expect(saved).toMatchObject({ status: "planReady", title: "Day and night", planError: null, planAttempts: 1 });
+  });
+
+  it("marks interrupted planning as failed", async () => {
+    const e = await createExplainer(db, me, "What causes the seasons on Earth?", new Date(Date.now() - 60_000));
+    expect(await failStalePlanning(db, new Date())).toBeGreaterThanOrEqual(1);
+    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status).toBe("planFailed");
+  });
+});
+
+describe.skipIf(!url)("video queue (real MongoDB)", () => {
+  let db: Db;
+  const dbName = `yap_queue_${Date.now()}`;
+  const me = { workspaceId: new ObjectId(), userId: new ObjectId() };
+  beforeAll(async () => {
+    db = (await getClient(url)).db(dbName);
+    await ensureDatabase(db);
+  });
+  afterAll(async () => {
+    await db.dropDatabase();
+    await closeClient();
+  });
+
+  it("queues only ready storyboards, oldest first, and finishes", async () => {
+    const { queueVideo, claimNextVideo, finishRender, reportRender } = await import("./explainers");
+    const a = await createExplainer(db, me, "First idea about rainbows and light");
+    expect(await queueVideo(db, me.workspaceId, a._id, { voice: "sarah", theme: "light" })).toBe(false); // still planning
+    await savePlan(db, a._id, { plan: {}, attempts: 1 });
+    const b = await createExplainer(db, me, "Second idea about magnets and poles");
+    await savePlan(db, b._id, { plan: {}, attempts: 1 });
+    expect(await queueVideo(db, new ObjectId(), a._id, { voice: "sarah", theme: "light" })).toBe(false); // someone else's
+    expect(await queueVideo(db, me.workspaceId, a._id, { voice: "george", theme: "dark" }, new Date(1000))).toBe(true);
+    expect(await queueVideo(db, me.workspaceId, b._id, { voice: "sarah", theme: "light" }, new Date(2000))).toBe(true);
+    expect(await queueVideo(db, me.workspaceId, a._id, { voice: "sarah", theme: "light" })).toBe(false); // already queued
+    const job = await claimNextVideo(db);
+    expect(job?._id.equals(a._id)).toBe(true);
+    await reportRender(db, a._id, "Animating", 0.5);
+    await finishRender(db, a._id, { file: "x/video.mp4", seconds: 70 });
+    expect(await getExplainer(db, me.workspaceId, a._id.toHexString())).toMatchObject({ status: "videoReady", videoSeconds: 70, voice: "george" });
+  });
+
+  it("frees renders whose worker stopped", async () => {
+    const { claimNextVideo, failStaleRenders } = await import("./explainers");
+    const job = await claimNextVideo(db, new Date(Date.now() - 10 * 60_000));
+    expect(job).not.toBeNull();
+    expect(await failStaleRenders(db)).toBe(1);
+  });
+
+  it("free videos run out after the limit, admins are never limited", async () => {
+    const { useFreeVideo, refundFreeVideo } = await import("./people");
+    const users = db.collection("users");
+    const free = new ObjectId(), admin = new ObjectId();
+    await users.insertMany([
+      { _id: free, email: "f@x.com", role: "member", plan: "free", freeVideosUsed: 0 },
+      { _id: admin, email: "a@x.com", role: "admin", plan: "free", freeVideosUsed: 0 },
+    ]);
+    expect([await useFreeVideo(db, free), await useFreeVideo(db, free), await useFreeVideo(db, free), await useFreeVideo(db, free)]).toEqual([true, true, true, false]);
+    await refundFreeVideo(db, free);
+    expect(await useFreeVideo(db, free)).toBe(true);
+    for (let i = 0; i < 5; i++) expect(await useFreeVideo(db, admin)).toBe(true);
+  });
+});

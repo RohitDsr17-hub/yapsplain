@@ -7,18 +7,25 @@ cd /opt/yapsplain
 chmod 600 deploy/.env
 COMPOSE=(docker compose -f deploy/docker-compose.yml --env-file deploy/.env)
 
+worker_healthy() {
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$("${COMPOSE[@]}" ps -q worker)" 2>/dev/null)" = healthy ]
+}
+
 healthy() {
   for _ in $(seq 1 30); do
-    if "${COMPOSE[@]}" exec -T web wget -qO- http://127.0.0.1:3000/api/health; then echo; return 0; fi
+    if "${COMPOSE[@]}" exec -T web wget -qO- http://127.0.0.1:3000/api/health && worker_healthy; then
+      echo; echo "Video maker: healthy"; return 0
+    fi
     sleep 4
   done
+  worker_healthy || echo "Video maker is not healthy"
   return 1
 }
 
 # Keep the running image so we can go back to it
-if docker image inspect yapsplain-web:latest >/dev/null 2>&1; then
-  docker tag yapsplain-web:latest yapsplain-web:previous
-fi
+for img in yapsplain-web yapsplain-worker; do
+  if docker image inspect "$img:latest" >/dev/null 2>&1; then docker tag "$img:latest" "$img:previous"; fi
+done
 PREVIOUS_COMMIT=$(git rev-parse HEAD)
 
 git fetch --quiet origin main
@@ -41,12 +48,13 @@ fi
 
 echo "Version $APP_VERSION failed its health check. Rolling back."
 # App logs can hold private details and Actions logs are public, so keep them on the server.
-"${COMPOSE[@]}" logs --tail 200 web > "$LOG" 2>&1 || true
+"${COMPOSE[@]}" logs --tail 200 web worker > "$LOG" 2>&1 || true
 echo "App logs saved on the server: $LOG"
 if docker image inspect yapsplain-web:previous >/dev/null 2>&1; then
   git reset --quiet --hard "$PREVIOUS_COMMIT"
   docker tag yapsplain-web:previous yapsplain-web:latest
-  APP_VERSION=$(git rev-parse --short HEAD) "${COMPOSE[@]}" up -d --no-build web
+  docker image inspect yapsplain-worker:previous >/dev/null 2>&1 && docker tag yapsplain-worker:previous yapsplain-worker:latest
+  APP_VERSION=$(git rev-parse --short HEAD) "${COMPOSE[@]}" up -d --no-build web worker
   healthy && echo "Rolled back to $(git rev-parse --short HEAD)" || echo "Rollback is also unhealthy"
 fi
 exit 1

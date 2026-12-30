@@ -9,23 +9,34 @@ One-time setup, about 20 minutes, all in a browser. After it, every merge to `ma
 4. **Network Access > Add IP Address > Allow access from anywhere** (we narrow it to the server's IP later).
 5. **Connect > Drivers**: copy the connection string and put the password into it. This is `MONGODB_URI`. The same string opens the database in MongoDB Compass.
 
-## 2. Server: AWS EC2 (about $20 to $25 a month)
-1. Create an AWS account at https://aws.amazon.com and add a budget alert (Billing > Budgets, e.g. $30 a month).
+## 2. Server: AWS EC2 (about $35 to $40 a month)
+1. Create an AWS account at https://aws.amazon.com and add a budget alert (Billing > Budgets, e.g. $50 a month).
 2. Switch the region (top right) to **Asia Pacific (Mumbai)**.
 3. EC2 > **Launch instance**:
-   - Name `yapsplain`, image **Ubuntu Server 24.04 LTS**, type **t3.small**.
+   - Name `yapsplain`, image **Ubuntu Server 24.04 LTS**, type **t3.medium** (2 vCPUs, 4 GB memory: the web app plus the video maker, which renders one video at a time, about 5 minutes each). Storage: **30 GB** gp3, for the finished videos.
    - Key pair: **Create new key pair**, name `yapsplain`, type RSA, format `.pem`. It downloads; keep it safe.
    - Network: allow **SSH**, **HTTPS** and **HTTP** from the internet.
-   - Storage: **20 GB**.
    - Advanced details > **User data**: paste the whole of `deploy/server-setup.sh`.
    - Launch.
 4. EC2 > **Elastic IPs > Allocate**, then **Associate** it with the `yapsplain` instance. This IP is the server's permanent address.
 
-## 3. Connect GitHub to the server
+## 3. Google sign-in (free)
+1. https://console.cloud.google.com > create a project `yapsplain`.
+2. **APIs & Services > OAuth consent screen**: External, app name Yapsplain.ai, your email as support and developer contact. Then **Publish app** (in "Testing", sign-ins expire after 7 days).
+3. **Credentials > Create credentials > OAuth client ID**: type **Web application**. Authorized redirect URIs:
+   - `https://<elastic-ip-with-dashes>.sslip.io/api/auth/callback/google`
+   - `http://localhost:3000/api/auth/callback/google` (for running it on a laptop)
+4. Keep the **Client ID** and **Client secret** for the next step.
+
+## 4. Connect GitHub to the server
 In the repo: **Settings > Secrets and variables > Actions > New repository secret**, add:
 - `DEPLOY_HOST`: the Elastic IP
 - `DEPLOY_SSH_KEY`: open the `.pem` file in a text editor and paste all of it
 - `MONGODB_URI`: the Atlas connection string
+- `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`: from step 3
+- `ADMIN_EMAIL`: your own Google email; you become the first admin and can invite others
+- `GEMINI_API_KEY`: the same Gemini key you saved in Project settings (from https://aistudio.google.com/apikey)
+- `ELEVENLABS_API_KEY`: your ElevenLabs key (https://elevenlabs.io > Developers > API keys), for the voiceovers
 
 Then **Actions > Deploy > Run workflow**. When it finishes, the app is live at `https://<elastic-ip-with-dashes>.sslip.io` (for example `https://13-233-10-20.sslip.io`). Later, a domain such as `app.yapsplain.ai` can point at the IP; save it as the `SITE_ADDRESS` secret.
 

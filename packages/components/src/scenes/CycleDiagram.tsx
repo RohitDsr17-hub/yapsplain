@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { CycleDiagramProps } from "@yap/scene-schema";
 import { interpolate, useCurrentFrame } from "remotion";
 import { useBeat, useHasCue, usePop, useRamp, useScene, useTheme } from "../context";
-import { IconBadge } from "../primitives";
+import { IconBadge, fitFontSize } from "../primitives";
 import { CONTENT, EASE } from "../theme";
 
 const CX = 540;
@@ -123,34 +123,40 @@ export const CycleDiagram: React.FC<z.infer<typeof CycleDiagramProps>> = ({ cent
         const p = usePop(reveal[i]);
         const isLit = i === lit;
         const below = pos.y >= CY - 10;
+        // Label box: as wide as the space to the nearer frame edge allows, wrapped to 2 lines if needed.
+        const boxW = Math.min(360, 2 * (Math.min(pos.x, 1080 - pos.x) - 20));
+        const labelSize = fitFontSize(s.label, { width: boxW - 40, maxLines: 2, base: 40, min: 28 });
         return (
           <div
             key={i}
             style={{
               position: "absolute",
-              left: pos.x - 150,
+              left: pos.x - boxW / 2,
               top: pos.y - BADGE / 2,
-              width: 300,
+              width: boxW,
               display: "flex",
               flexDirection: below ? "column" : "column-reverse",
               alignItems: "center",
               opacity: p,
               transform: `scale(${p * (isLit ? 1.08 : 1)})`,
-              ...(below ? {} : { top: pos.y - BADGE / 2 - 76 }),
+              ...(below ? {} : { top: "auto", bottom: 1920 - (pos.y + BADGE / 2) }),
             }}
           >
             <IconBadge name={s.icon} size={BADGE} tone={isLit ? "accent" : "primary"} glow={isLit ? 0.7 : 0} />
             <div
               style={{
                 margin: below ? "14px 0 0" : "0 0 14px",
-                fontSize: 40,
+                fontSize: labelSize,
                 fontWeight: 800,
+                lineHeight: 1.15,
+                textAlign: "center",
+                maxWidth: boxW,
+                boxSizing: "border-box",
                 color: isLit ? t.accent : t.ink,
                 background: t.surface,
                 borderRadius: 20,
                 padding: "4px 18px",
                 boxShadow: t.shadow,
-                whiteSpace: "nowrap",
               }}
             >
               {s.label}

@@ -3,12 +3,16 @@ import type { z } from "zod";
 import type { LabeledDiagramProps } from "@yap/scene-schema";
 import { interpolate, useCurrentFrame } from "remotion";
 import { useBeat, usePop, useTheme } from "../context";
-import { Chip, IconBadge } from "../primitives";
+import { Chip, IconBadge, fitFontSize } from "../primitives";
 import { CONTENT, EASE } from "../theme";
 
 const CX = 540;
 const CY = (CONTENT.top + CONTENT.bottom) / 2 + 30;
 const SUBJECT = 360;
+const EDGE = 30;
+/** Chip width: two chips on one row (left and right) never touch. */
+const CHIP_W = (1080 - 2 * EDGE - 40) / 2;
+const SIDE_W = 540 - SUBJECT / 2 - EDGE - 16;
 
 /** Where each label chip sits (its centre) relative to the subject. */
 const SPOTS = {
@@ -63,26 +67,42 @@ export const LabeledDiagram: React.FC<z.infer<typeof LabeledDiagramProps>> = ({ 
         }}
       >
         <IconBadge name={subject.icon} size={SUBJECT} glow={0.35} />
-        <div style={{ marginTop: 16, fontSize: 46, fontWeight: 800, color: t.ink, whiteSpace: "nowrap" }}>{subject.label}</div>
+        <div
+          style={{
+            marginTop: 16,
+            width: 600,
+            textAlign: "center",
+            fontSize: fitFontSize(subject.label, { width: 600, maxLines: 1, base: 46, min: 32 }),
+            fontWeight: 800,
+            color: t.ink,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {subject.label}
+        </div>
       </div>
       {labels.map((l, i) => {
         const spot = SPOTS[l.position];
         const p = usePop(reveal[i] + 6);
+        // Keep every chip inside the frame and clear of its neighbour on the same row.
+        // Side chips share their row with the subject, so they only get the space beside it.
+        const w = l.position === "left" || l.position === "right" ? SIDE_W : CHIP_W;
+        const left = Math.max(EDGE, Math.min(1080 - EDGE - w, spot.x - w / 2));
         return (
           <div
             key={i}
             style={{
               position: "absolute",
-              left: spot.x - 300,
-              width: 600,
+              left,
+              width: w,
               top: spot.y - 50,
               display: "flex",
-              justifyContent: "center",
+              justifyContent: spot.x < CX ? "flex-start" : spot.x > CX ? "flex-end" : "center",
               opacity: p,
               transform: `scale(${0.6 + 0.4 * p})`,
             }}
           >
-            <Chip text={l.text} icon={l.icon} tone="accent" size={44} />
+            <Chip text={l.text} icon={l.icon} tone="accent" size={44} maxWidth={w} />
           </div>
         );
       })}

@@ -1,0 +1,325 @@
+{
+ "title": "Long text stress test",
+ "scenes": [
+  {
+   "id": "title",
+   "component": "TitleCard",
+   "onScreenText": "How plants make their own food today",
+   "narration": "How do plants make their own food today?",
+   "props": {
+    "title": "How plants make their own food today",
+    "icon": "Leaf"
+   },
+   "cues": []
+  },
+  {
+   "id": "bullets",
+   "component": "BulletReveal",
+   "onScreenText": "How plants make their own food today",
+   "narration": "one two three four five and then all done.",
+   "props": {
+    "bullets": [
+     {
+      "text": "Plants absorb carbon dioxide through tiny po",
+      "icon": "Leaf"
+     },
+     {
+      "text": "Roots pull water and minerals out of the grou",
+      "icon": "Leaf"
+     },
+     {
+      "text": "Chlorophyll captures energy from bright sunli",
+      "icon": "Leaf"
+     },
+     {
+      "text": "Sugar is made and stored for the cold months!",
+      "icon": "Leaf"
+     },
+     {
+      "text": "Oxygen is released back into the air around u",
+      "icon": "Leaf"
+     }
+    ]
+   },
+   "cues": [
+    {
+     "onWord": "one",
+     "action": "revealBullet",
+     "target": 0
+    },
+    {
+     "onWord": "two",
+     "action": "revealBullet",
+     "target": 1
+    },
+    {
+     "onWord": "three",
+     "action": "revealBullet",
+     "target": 2
+    },
+    {
+     "onWord": "four",
+     "action": "revealBullet",
+     "target": 3
+    },
+    {
+     "onWord": "five",
+     "action": "revealBullet",
+     "target": 4
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "component": "ProcessSteps",
+   "onScreenText": "How plants make their own food today",
+   "narration": "one two three four five and then all done.",
+   "props": {
+    "steps": [
+     {
+      "label": "Light hits the green leaves.",
+      "detail": "This happens inside the chloroplasts of the cell",
+      "icon": "Sun"
+     },
+     {
+      "label": "Water splits into two parts.",
+      "detail": "This happens inside the chloroplasts of the cell",
+      "icon": "Sun"
+     },
+     {
+      "label": "Carbon dioxide is absorbed..",
+      "detail": "This happens inside the chloroplasts of the cell",
+      "icon": "Sun"
+     },
+     {
+      "label": "Glucose sugar is produced...",
+      "detail": "This happens inside the chloroplasts of the cell",
+      "icon": "Sun"
+     },
+     {
+      "label": "Oxygen leaves the leaf today",
+      "detail": "This happens inside the chloroplasts of the cell",
+      "icon": "Sun"
+     }
+    ]
+   },
+   "cues": [
+    {
+     "onWord": "one",
+     "action": "revealStep",
+     "target": 0
+    },
+    {
+     "onWord": "two",
+     "action": "revealStep",
+     "target": 1
+    },
+    {
+     "onWord": "three",
+     "action": "revealStep",
+     "target": 2
+    },
+    {
+     "onWord": "four",
+     "action": "revealStep",
+     "target": 3
+    },
+    {
+     "onWord": "five",
+     "action": "revealStep",
+     "target": 4
+    }
+   ]
+  },
+  {
+   "id": "labels",
+   "component": "LabeledDiagram",
+   "onScreenText": "How plants make their own food today",
+   "narration": "one two three four five six and then all done.",
+   "props": {
+    "subject": {
+     "label": "The human heart muscles!",
+     "icon": "Heart"
+    },
+    "labels": [
+     {
+      "text": "Right atrium chamber top",
+      "icon": "Drop",
+      "position": "topLeft"
+     },
+     {
+      "text": "Left atrium chamber tops",
+      "icon": "Drop",
+      "position": "topRight"
+     },
+     {
+      "text": "Oxygen poor blood flows",
+      "icon": "Drop",
+      "position": "left"
+     },
+     {
+      "text": "Oxygen rich blood flows!",
+      "icon": "Drop",
+      "position": "right"
+     },
+     {
+      "text": "Right ventricle muscle..",
+      "icon": "Drop",
+      "position": "bottomLeft"
+     },
+     {
+      "text": "Left ventricle muscle...",
+      "icon": "Drop",
+      "position": "bottomRight"
+     }
+    ]
+   },
+   "cues": [
+    {
+     "onWord": "one",
+     "action": "revealLabel",
+     "target": 0
+    },
+    {
+     "onWord": "two",
+     "action": "revealLabel",
+     "target": 1
+    },
+    {
+     "onWord": "three",
+     "action": "revealLabel",
+     "target": 2
+    },
+    {
+     "onWord": "four",
+     "action": "revealLabel",
+     "target": 3
+    },
+    {
+     "onWord": "five",
+     "action": "revealLabel",
+     "target": 4
+    },
+    {
+     "onWord": "six",
+     "action": "revealLabel",
+     "target": 5
+    }
+   ]
+  },
+  {
+   "id": "cycle",
+   "component": "CycleDiagram",
+   "onScreenText": "How plants make their own food today",
+   "narration": "one two three four five six and round we go.",
+   "props": {
+    "center": "Nitrogen cycle",
+    "stages": [
+     {
+      "label": "Nitrogen fixation...",
+      "icon": "Leaf"
+     },
+     {
+      "label": "Nitrification stage.",
+      "icon": "Leaf"
+     },
+     {
+      "label": "Plant assimilation..",
+      "icon": "Leaf"
+     },
+     {
+      "label": "Ammonification step.",
+      "icon": "Leaf"
+     },
+     {
+      "label": "Denitrification now.",
+      "icon": "Leaf"
+     },
+     {
+      "label": "Lightning strike now",
+      "icon": "Leaf"
+     }
+    ]
+   },
+   "cues": [
+    {
+     "onWord": "one",
+     "action": "revealStage",
+     "target": 0
+    },
+    {
+     "onWord": "two",
+     "action": "revealStage",
+     "target": 1
+    },
+    {
+     "onWord": "three",
+     "action": "revealStage",
+     "target": 2
+    },
+    {
+     "onWord": "four",
+     "action": "revealStage",
+     "target": 3
+    },
+    {
+     "onWord": "five",
+     "action": "revealStage",
+     "target": 4
+    },
+    {
+     "onWord": "six",
+     "action": "revealStage",
+     "target": 5
+    },
+    {
+     "onWord": "round",
+     "action": "completeLoop"
+    }
+   ]
+  },
+  {
+   "id": "particles",
+   "component": "ParticleProcess",
+   "onScreenText": "How plants make their own food today",
+   "narration": "Water rises as invisible vapour into the sky.",
+   "props": {
+    "from": {
+     "label": "Ocean surface water.",
+     "icon": "Waves"
+    },
+    "to": {
+     "label": "Upper atmosphere now",
+     "icon": "Cloud"
+    },
+    "particle": "vapour",
+    "direction": "up",
+    "particleLabel": "Invisible water vapour.."
+   },
+   "cues": [
+    {
+     "onWord": "rises",
+     "action": "start"
+    },
+    {
+     "onWord": "invisible",
+     "action": "showLabel"
+    }
+   ]
+  },
+  {
+   "id": "summary",
+   "component": "SummaryCard",
+   "onScreenText": "How plants make their own food today",
+   "narration": "So leaves capture sunlight and sugar feeds the plant.",
+   "props": {
+    "points": [
+     "Leaves capture sunlight",
+     "Sugar feeds the plant"
+    ],
+    "icon": "Leaf"
+   },
+   "cues": []
+  }
+ ]
+}

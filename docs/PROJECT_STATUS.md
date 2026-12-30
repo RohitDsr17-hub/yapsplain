@@ -23,15 +23,15 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | Phase | Done | Total |
 |---|---|---|
 | 1. Video engine | 3 | 4 |
-| 2. Web app foundations | 3 | 7 |
-| 3. Create a video | 0 | 11 |
+| 2. Web app foundations | 4 | 7 |
+| 3. Create a video | 8 | 11 |
 | 4. Library and home | 0 | 3 |
 | 5. Daily Picks | 0 | 4 |
 | 6. Publishing | 0 | 5 |
 | 7. Paid plans | 0 | 1 |
 | 8. Learning from results | 0 | 1 |
 | 9. Polish | 0 | 3 |
-| **All** | **6** | **39** |
+| **All** | **15** | **39** |
 
 **Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
@@ -54,25 +54,25 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F06 | App shell: sidebar and top bar on laptop, bottom tab bar on phone, empty page for each section | ✅ Done | PR #3 |
 | F07 | Own server on AWS: Docker image, HTTPS, auto-deploy on every merge | 🙋 Built, needs gR's AWS account to go live | PR #4 |
 | F08 | Database: MongoDB connection, first 7 collections and indexes, health check | ✅ Done (connects to Atlas once gR gives the connection string) | PR #4 |
-| F09 | Sign in with Google, invite-only | 🙋 Needs a Google sign-in app | |
-| F10 | Private workspace per user (nobody sees anyone else's data) | ⏳ Not started | |
+| F09 | Sign in with Google, invite-only, private workspace created on first sign-in | ✅ Done (needs gR's Google sign-in keys to work on the server) | PR #5 |
+| F10 | Private workspace per user (nobody sees anyone else's data) | 🚧 Workspace is created at sign-in; per-workspace data rules come with the first saved data (F12) | PR #5 |
 | F11 | Admin Team screen: invite, remove, per-user limits | ⏳ Not started | |
 
 ### Phase 3. Create a video (Idea, Review storyboard, Generate)
 
 | # | Feature | Status | Proof |
 |---|---|---|---|
-| F12 | New idea screen (type your idea) | ⏳ Not started | |
+| F12 | New idea screen (type your idea) | ✅ Done | PR #5 |
 | F13 | Speak your idea (speech to text) | ⏳ Not started | |
-| F14 | Background jobs (Inngest), so long steps run safely | ⏳ Not started | |
-| F15 | Storyboard generation, with a "Still planning" screen | ⏳ Not started | |
+| F14 | Background jobs, so long steps run safely | ✅ Done for storyboards (runs inside our server; Inngest not needed on our own server) | PR #5 |
+| F15 | Storyboard generation, with a "Still planning" screen | ✅ Done | PR #5 |
 | F16 | Review storyboard: approve, edit, ask AI for changes | ⏳ Not started | |
-| F17 | Voice picker (Sarah, George for now) | ⏳ Not started | |
-| F18 | Voiceover and captions step | ⏳ Not started | |
-| F19 | File storage (Cloudflare R2) | 🙋 Needs gR's Cloudflare account | |
-| F20 | Cloud rendering (Remotion Lambda on AWS) | 🙋 Needs gR's AWS account | |
-| F21 | Render queue: fair turns, limits, stuck-render checks | ⏳ Not started | |
-| F22 | Watch and download the finished video | ⏳ Not started | |
+| F17 | Voice picker (Sarah, George for now) | ✅ Done (with a Light or Dark look) | PR #5 |
+| F18 | Voiceover and captions step | ✅ Done | PR #5 |
+| F19 | File storage | ✅ Videos are kept on the server's disk for now; cloud storage (S3 or R2) when we outgrow it | PR #5 |
+| F20 | Making the video (rendering) | ✅ Done on our own server (video maker container). Remotion Lambda can be switched in later | PR #5 |
+| F21 | Render queue: fair turns, limits, stuck-render checks | 🚧 One at a time, oldest first; stuck or interrupted renders handled; 3 free videos, a daily video limit per person (default 10) and 20 storyboards a day enforced. Fair turns between people still to do | PR #5 |
+| F22 | Watch and download the finished video | ✅ Done | PR #5 |
 
 ### Phase 4. Library and home
 
@@ -122,6 +122,51 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F17 to F22 Idea to finished video (30 Dec 2026)
+
+**In plain words:** after the storyboard, you pick a voice (Sarah or George) and a look (Light or Dark) and press Make the video. A progress bar shows "Recording the voiceover", then "Animating the scenes". About four minutes later the video plays right on the page, with a Download MP4 button. Free accounts see how many of their 3 free videos are left; a retry after a failure doesn't use another one. Admins aren't limited.
+
+What was added
+- A video maker (`packages/remotion-root/scripts/worker.ts`) that runs as its own container on the server. It takes queued videos one at a time, voices each scene with ElevenLabs, times the visuals to the voice, renders the MP4 with Remotion, and reports progress. If it stops mid-video, that video is marked "needs a retry" within 3 minutes.
+- Videos are saved on the server's disk and streamed only to their owner (seeking works, and so does downloading).
+- The video font (Poppins) is now bundled, so renders don't depend on Google Fonts.
+- Server setup: `Dockerfile.worker`, a `worker` service in docker compose, `ELEVENLABS_API_KEY` and `GEMINI_API_KEY` secrets, and rollback covers the worker too. CI builds the worker image and checks that its Chrome renders a frame.
+
+How it was checked
+- 41 tests pass (counted before a build copy was excluded: really 37), including the queue (oldest first, only ready storyboards, nobody else's), stuck renders being freed, and the free-video limit (3 for members, none for admins).
+- End to end in a browser with real Gemini and ElevenLabs: "What causes the seasons?" became a 65-second video with George's voice in the Dark look, made in 3 minutes 49 seconds. It played in the page and supported seeking. Signed-out requests for the video got "401".
+- Both production images were built here and started: the web app reported a healthy database, and the worker connected and rendered a frame.
+- After code review and hand testing (30 Dec): a remade video gets a new address, so browsers never show the old one, and the last good video stays watchable while a remake runs or if it fails. The video maker survives a database restart mid-video. A deploy puts the video being made back in the queue. Deploys now also check that the video maker is healthy. Temporary render files are deleted. There are daily limits for storyboards and videos. Signing in again recovers a half-finished first sign-in. The Explainers list has pages, long titles wrap, and the app has an icon. 45 tests pass, including the Gemini fallbacks and daily limits. A remake was checked end to end: the old video kept playing during it, MongoDB was restarted mid-render, the voice was reused (0 new characters), and the video came out with a new address.
+
+### F12 + F14 + F15 Idea to storyboard (30 Dec 2026)
+
+**In plain words:** you type an idea (or tap an example), press Make the storyboard, and watch a "Still planning" screen. About a minute later the storyboard appears: every scene's narration, the words that will be on screen, and "Double-check" notes on facts a teacher should verify. If the AI is busy, you get a plain message and a Try again button. Your explainers are listed under Explainers, and nobody else can see them.
+
+What was added
+- `explainers` collection: idea, title, status (planning, needs a retry, ready), storyboard, always tied to one workspace.
+- Storyboards run in the background inside the web server. If the server restarts mid-way, that storyboard is marked "needs a retry" instead of hanging forever.
+- Gemini calls now have a time limit, try backup models (3.7 Flash, then 3.5 Flash) when the main one is busy, and wait and try once more if all are busy. Gemini's "schema too complex" refusal is fixed, and refused or cut-off answers get a clear message. This includes the fix from PR #1.
+- The ElevenLabs voice call retries busy answers and dropped connections.
+
+How it was checked
+- 34 tests pass, including real-database tests showing that another workspace can't see your explainer, and that planning, failing, retrying and finishing all work.
+- End to end in a browser with the real Gemini: "What causes the seasons?" gave a 7-scene, about 68-second storyboard in 36 seconds. An earlier run while Gemini was overloaded showed the "AI is busy" message and Try again button.
+
+### F09 Sign in with Google (PR #5, 30 Dec 2026)
+
+**In plain words:** the app now has a front door. Everyone signs in with Google, and only invited people get in (plus the admin, set by `ADMIN_EMAIL`). On first sign-in, the person gets their own private workspace. Everyone else sees "This Google account isn't invited yet". Team is visible to admins only. Settings shows who is signed in and has a Sign out button.
+
+What was added
+- Auth.js (NextAuth 5) with Google, storing sign-ins in our own MongoDB collections (`users`, `authAccounts`, `sessions`) through a small adapter written to match the database design: first sign-in creates the user and their workspace together and uses up their invite; a removed person is signed out on their next click.
+- `/signin` page in the Premiere look (poster panel, Continue with Google, error messages), light and dark, phone and laptop.
+- Every app page requires sign-in. `/team` answers "not found" for non-admins.
+- `pnpm db:dev-session <email> [admin]` signs someone in without Google, for testing on a laptop.
+- The server deploy fills in the sign-in settings from GitHub secrets and makes its own session secret.
+
+How it was checked
+- 28 tests pass, including real-database tests: admin always allowed; strangers, expired and cancelled invites refused; first sign-in creates the workspace and marks the invite used; removed people refused.
+- In a browser: a signed-out visit goes to /signin; the not-invited message shows; a member sees no Team link and gets 404 on /team; an admin sees Team; Sign out works. The Google button sends the browser to Google.
 
 ### F08 Database and F07 own server (PR #4, 30 Dec 2026)
 
@@ -193,7 +238,7 @@ How it was checked
 
 | For | What | Needed by | Cost per month |
 |---|---|---|---|
-| Server | AWS account, one EC2 t3.small in Mumbai, with a budget alert | F07 | about $20 to $25 (server, disk, public IP; estimate) |
+| Server | AWS account, one EC2 t3.medium in Mumbai (web app + video maker), with a budget alert | F07 | about $35 to $40 (server, 30 GB disk, public IP; estimate. Long busy stretches of rendering can add a little in CPU credits) |
 | Database | MongoDB Atlas account, cluster on AWS Mumbai | F08 | free (M0, 512 MB) to start |
 | Domain (optional) | yapsplain.ai or a subdomain; until then the server's IP + sslip.io works | F07 | yearly fee |
 | Sign in | Google Cloud OAuth client | F09 | free |
@@ -211,5 +256,6 @@ Already set up: Gemini API key, ElevenLabs API key (free plan; a paid plan, from
 - 21 Dec 2026: no Vercel. Self-host on our own server.
 - 30 Dec 2026: production on our own AWS server (EC2, Mumbai) with Docker and Caddy, database on MongoDB Atlas; gR wants to test once, when something real works.
 - 30 Dec 2026: 3 free videos per person, subscriptions once posting works (from about ₹999 a month), founder price for early subscribers.
+- 30 Dec 2026: videos are made on our own server (a video maker container next to the web app) instead of Remotion Lambda, so there's no extra AWS setup. The server moves from t3.small to t3.medium (about $35 to $40 a month). One video at a time, about 5 minutes each. Rendering sits behind one function (`renderVideo`, RENDERER=local), so Lambda can be switched in when demand grows. Finished videos stay on the server's disk for now.
 - 30 Dec 2026: gR chose "Daily Picks, then paid plans". Order: main app, Daily Picks, posting, paid plans, learning.
 - 21 Dec 2026: Premiere is the app's brand (see `packages/brand/tokens.json`). Videos keep their own look.

@@ -125,7 +125,7 @@ export const ParticleProcess: React.FC<Props> = ({ from, to, particle, direction
           style={{
             position: "absolute",
             left: vertical ? mid.x + 60 : mid.x - 300,
-            width: vertical ? 420 : 600,
+            width: vertical ? 1080 - 30 - (mid.x + 60) : 600,
             top: vertical ? mid.y - 45 : mid.y + 190,
             display: "flex",
             justifyContent: vertical ? "flex-start" : "center",
@@ -133,7 +133,7 @@ export const ParticleProcess: React.FC<Props> = ({ from, to, particle, direction
             transform: `translateX(${(1 - labelP) * 40}px)`,
           }}
         >
-          <Chip text={particleLabel} tone="primary" size={38} />
+          <Chip text={particleLabel} tone="primary" size={38} maxWidth={vertical ? 1080 - 30 - (mid.x + 60) : 600} />
         </div>
       )}
     </div>

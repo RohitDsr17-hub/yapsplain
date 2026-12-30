@@ -16,7 +16,7 @@ import { ProcessSteps } from "./scenes/ProcessSteps";
 import { SummaryCard } from "./scenes/SummaryCard";
 import { TitleCard } from "./scenes/TitleCard";
 
-export const LIBRARY_VERSION = "0.1.0";
+export { LIBRARY_VERSION } from "./version";
 
 const VIEWS: Record<string, React.FC<any>> = {
   TitleCard,

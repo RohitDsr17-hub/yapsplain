@@ -1,3 +1,15 @@
-{ "name": "@yap/db", "version": "0.1.0", "private": true, "type": "module", "main": "src/index.ts",
-  "scripts": { "db-setup": "tsx scripts/setup-db.ts" },
-  "dependencies": { "mongodb": "^8.0.0", "zod": "^4.1.0" } }
+{
+  "name": "@yap/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "db-setup": "tsx scripts/setup-db.ts",
+    "dev-session": "tsx scripts/dev-session.ts"
+  },
+  "dependencies": {
+    "mongodb": "^8.0.0",
+    "zod": "^4.1.0"
+  }
+}

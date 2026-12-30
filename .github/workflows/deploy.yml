@@ -6,6 +6,10 @@ name: Deploy
 #   DEPLOY_SSH_KEY  the whole .pem file of the server's key pair
 #   MONGODB_URI     the MongoDB Atlas connection string
 #   SITE_ADDRESS    optional: the domain; defaults to <ip-with-dashes>.sslip.io
+#   AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET  Google sign-in client
+#   ADMIN_EMAIL     the first admin's Google email
+#   GEMINI_API_KEY  for writing storyboards
+#   ELEVENLABS_API_KEY  for voiceovers
 # Until DEPLOY_HOST exists, this job is skipped.
 # Runs only after the Checks workflow has passed on main, so a failing test never goes live.
 on:
@@ -37,17 +41,29 @@ jobs:
         env:
           SITE_ADDRESS: ${{ steps.cfg.outputs.site }}
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          AUTH_GOOGLE_ID: ${{ secrets.AUTH_GOOGLE_ID }}
+          AUTH_GOOGLE_SECRET: ${{ secrets.AUTH_GOOGLE_SECRET }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ubuntu
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: SITE_ADDRESS,MONGODB_URI
+          envs: SITE_ADDRESS,MONGODB_URI,AUTH_GOOGLE_ID,AUTH_GOOGLE_SECRET,ADMIN_EMAIL,GEMINI_API_KEY,ELEVENLABS_API_KEY
           command_timeout: 20m
           script: |
             set -e
             cd /opt/yapsplain
             umask 077
-            printf 'SITE_ADDRESS=%s\nMONGODB_URI=%s\nMONGODB_DB=yapsplain\n' "$SITE_ADDRESS" "$MONGODB_URI" > deploy/.env
+            # The session-signing secret is made once on the server and kept there.
+            [ -s deploy/.auth-secret ] || openssl rand -hex 32 > deploy/.auth-secret
+            {
+              printf 'SITE_ADDRESS=%s\nMONGODB_URI=%s\nMONGODB_DB=yapsplain\n' "$SITE_ADDRESS" "$MONGODB_URI"
+              printf 'AUTH_SECRET=%s\nAUTH_URL=https://%s\n' "$(cat deploy/.auth-secret)" "$SITE_ADDRESS"
+              printf 'AUTH_GOOGLE_ID=%s\nAUTH_GOOGLE_SECRET=%s\nADMIN_EMAIL=%s\n' "$AUTH_GOOGLE_ID" "$AUTH_GOOGLE_SECRET" "$ADMIN_EMAIL"
+              printf 'GEMINI_API_KEY=%s\nELEVENLABS_API_KEY=%s\n' "$GEMINI_API_KEY" "$ELEVENLABS_API_KEY"
+            } > deploy/.env
             bash deploy/deploy.sh "${{ github.event.workflow_run.head_sha || github.sha }}"
       - name: Live address
         if: steps.cfg.outputs.ready == 'yes'

@@ -6,14 +6,15 @@ import { isActive, SIDEBAR } from "@/lib/nav";
 import { NAV_ICONS } from "./icons";
 import { Logo } from "./logo";
 
-/** Laptop and desktop navigation (1024 px and up). */
-export function Sidebar() {
+/** Laptop and desktop navigation (1024 px and up). Team shows for admins only. */
+export function Sidebar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
+  const items = SIDEBAR.filter((i) => i.key !== "team" || isAdmin);
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-ground px-4 py-5 lg:flex">
       <Logo className="px-3" />
       <nav aria-label="Main" className="mt-8 flex flex-col gap-1">
-        {SIDEBAR.map((item) => {
+        {items.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = NAV_ICONS[item.key];
           return (
