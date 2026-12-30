@@ -162,9 +162,28 @@ describe.skipIf(!url)("people (real MongoDB)", () => {
     ).toBe("allowed");
     expect(await prepareSignIn(db, google("stranger@example.com"))).toBe(
       "notInvited",
-    );    // Another Google account with Sam's address isn't linked to Sam.
+    ); // Another Google account with Sam's address isn't linked to Sam.
     expect(
       await prepareSignIn(db, google("sam@example.com", "someone-else")),
     ).toBe("notInvited");
+  });
+  it("only deciding (asking for a code) changes nothing", async () => {
+    await invite("kim@example.com", 3);
+    const kim = await createUserWithWorkspace(db, { email: "kim@example.com" });
+    await db
+      .collection("users")
+      .updateOne({ _id: kim._id }, { $set: { status: "removed" } });
+    await invite("kim@example.com", 3);
+    expect(
+      await prepareSignIn(db, google("kim@example.com"), new Date(), false),
+    ).toBe("allowed");
+    expect(
+      (await db.collection("users").findOne({ _id: kim._id }))?.status,
+    ).toBe("removed");
+    expect(
+      await db
+        .collection("invites")
+        .countDocuments({ email: "kim@example.com", status: "pending" }),
+    ).toBe(1);
   });
 });

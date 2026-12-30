@@ -122,6 +122,8 @@ export async function prepareSignIn(
   db: Db,
   login: { email: string; provider: string; providerAccountId: string },
   now = new Date(),
+  /** false: only decide, change nothing (used when someone merely asks for a code). */
+  apply = true,
 ): Promise<SignInDecision> {
   const users = db.collection<User>("users");
   const email = normalizeEmail(login.email);
@@ -156,6 +158,7 @@ export async function prepareSignIn(
       expiresAt: { $gt: now },
     });
     if (!invite) return "removed";
+    if (!apply) return "allowed";
     set.status = "active";
     set.dailyVideoLimit = invite.dailyVideoLimit;
     await db
@@ -165,6 +168,7 @@ export async function prepareSignIn(
         { $set: { status: "used", acceptedAt: now, updatedAt: now } },
       );
   }
+  if (!apply) return "allowed";
   const admin = adminEmail();
   const role =
     user.email === admin

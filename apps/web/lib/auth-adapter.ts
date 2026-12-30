@@ -5,6 +5,8 @@ import type {
   AdapterUser,
 } from "next-auth/adapters";
 import { ObjectId } from "mongodb";
+import { cookies } from "next/headers";
+import { CODE_EMAIL_COOKIE } from "@/app/signin/code/shared";
 import {
   createUserWithWorkspace,
   getDb,
@@ -157,11 +159,12 @@ export function mongoAdapter(): Adapter {
       return token;
     },
     async useVerificationToken({ identifier, token }) {
-      return useSignInCode(
-        await getDb(),
-        normalizeEmail(identifier ?? ""),
-        token,
-      );
+      const email = normalizeEmail(identifier ?? "");
+      // Only the browser that asked for the code may use it. Checked before the code is touched, so
+      // a code (or link) opened anywhere else doesn't use up a try or the code itself.
+      const asked = (await cookies()).get(CODE_EMAIL_COOKIE)?.value;
+      if (!asked || normalizeEmail(asked) !== email) return null;
+      return useSignInCode(await getDb(), email, token);
     },
     async deleteSession(sessionToken) {
       await (await sessions()).deleteOne({ sessionToken });

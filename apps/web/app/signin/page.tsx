@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { safeLocalPath } from "@/lib/safe-path";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { normalizeEmail } from "@yap/db";
+import { getDb, hasLiveSignInCode, normalizeEmail } from "@yap/db";
 import { emailConfigured } from "@/lib/email-code";
-import { CODE_EMAIL_COOKIE } from "./code/shared";
+import { CODE_BACK_COOKIE, CODE_EMAIL_COOKIE } from "./code/shared";
 import { auth, googleConfigured, signIn } from "@/auth";
 
 export const metadata: Metadata = { title: "Sign in · Yapsplain.ai" };
@@ -14,10 +14,13 @@ const ERRORS: Record<string, string> = {
   removed:
     "This account no longer has access. Ask your admin if that's a mistake.",
   AccessDenied: "This account isn't invited yet. Ask your admin for an invite.",
-  Verification: "That code didn't work or has expired. Ask for a new one.",
+  Verification:
+    "That code has expired or had too many wrong tries. Ask for a new one.",
   tooManyCodes:
     "Too many codes for this email today. Try again tomorrow, or use Google.",
   badEmail: "Please type a full email address.",
+  otherBrowser:
+    "Codes only work in the browser that asked for them. Ask for a new code here.",
   Configuration:
     "Sign-in isn't working on the server right now. Try again in a minute.",
 };
@@ -29,8 +32,17 @@ export default async function SignInPage({
 }) {
   const { error, callbackUrl } = await searchParams;
   if (await auth()) redirect(safeLocalPath(callbackUrl));
-  const message = error
-    ? (ERRORS[error] ?? "Sign-in didn't work. Please try again.")
+  // A wrong code: back to the code page while the code still has tries left.
+  let shown = error;
+  if (error === "Verification") {
+    const asked = (await cookies()).get(CODE_EMAIL_COOKIE)?.value;
+    if (!asked) shown = "otherBrowser";
+    else if (await hasLiveSignInCode(await getDb(), asked))
+      redirect("/signin/code?error=wrong");
+  }
+
+  const message = shown
+    ? (ERRORS[shown] ?? "Sign-in didn't work. Please try again.")
     : null;
   const ready = googleConfigured();
   const byEmail = emailConfigured();
@@ -40,13 +52,17 @@ export default async function SignInPage({
     const email = normalizeEmail(String(form.get("email") ?? ""));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
       redirect("/signin?error=badEmail");
-    (await cookies()).set(CODE_EMAIL_COOKIE, email, {
+    const jar = await cookies();
+    const opts = {
       httpOnly: true,
-      sameSite: "lax",
+      sameSite: "lax" as const,
       secure: process.env.NODE_ENV === "production",
       maxAge: 15 * 60,
-      path: "/signin",
-    });
+      // "/" so the sign-in step under /api/auth can check it is the same browser.
+      path: "/",
+    };
+    jar.set(CODE_EMAIL_COOKIE, email, opts);
+    jar.set(CODE_BACK_COOKIE, safeLocalPath(callbackUrl), opts);
     const url = String(
       await signIn("nodemailer", {
         email,

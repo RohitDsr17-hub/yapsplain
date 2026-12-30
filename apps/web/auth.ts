@@ -16,6 +16,7 @@ import {
   takeDailyAllowance,
 } from "@yap/db";
 import { safeLocalPath } from "@/lib/safe-path";
+import { CODE_EMAIL_COOKIE } from "@/app/signin/code/shared";
 import { mongoAdapter, type AppUser } from "@/lib/auth-adapter";
 
 declare module "next-auth" {
@@ -82,14 +83,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!byCode && profile?.email_verified !== true)
         return refuse("notInvited");
       const db = await getDb();
-      const decision = await prepareSignIn(db, {
+      const login = {
         email,
         provider: account.provider,
         providerAccountId: account.providerAccountId,
-      });
-      if (decision !== "allowed") return refuse(decision);
+      };
       if (byCode && emailStep?.verificationRequest) {
-        // Asking for a code: at most 10 a day for one address, so nobody is flooded with emails.
+        // Asking for a code. Everyone sees the same "check your email" page, so the page doesn't
+        // tell a stranger who is invited; only invited people actually get an email. Nothing is
+        // changed in anyone's account until the code is used.
         if (
           !(await takeDailyAllowance(
             db,
@@ -99,8 +101,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           ))
         )
           return refuse("tooManyCodes");
-        return true;
+        const decision = await prepareSignIn(db, login, new Date(), false);
+        return decision === "allowed" ? true : "/signin/code";
       }
+      if (byCode) {
+        // A code (or a link with one) only works in the browser that asked for it, so nobody can
+        // switch someone else's browser into their own account.
+        const asked = jar.get(CODE_EMAIL_COOKIE)?.value;
+        if (!asked || normalizeEmail(asked) !== normalizeEmail(email))
+          return refuse("otherBrowser");
+      }
+      const decision = await prepareSignIn(db, login);
+      if (decision !== "allowed") return refuse(decision);
+      // Someone who joined with a code gets their name and photo from Google the first time they use it.
+      if (!byCode && profile?.name)
+        await db
+          .collection("users")
+          .updateOne(
+            {
+              email: normalizeEmail(email),
+              $or: [{ name: null }, { name: { $exists: false } }],
+            },
+            {
+              $set: {
+                name: String(profile.name),
+                image: profile.picture ? String(profile.picture) : null,
+                updatedAt: new Date(),
+              },
+            },
+          );
       // Signed in as someone else in this browser: end that session, so this Google account is
       // never linked to the other person.
       const token =

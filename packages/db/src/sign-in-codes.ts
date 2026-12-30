@@ -16,17 +16,64 @@ export interface SignInCode {
 
 const codes = (db: Db) => db.collection<SignInCode>("signInCodes");
 
-/** Stores a new code, replacing any earlier one for the same person. */
-export async function saveSignInCode(db: Db, identifier: string, tokenHash: string, expires: Date) {
-  await codes(db).deleteMany({ identifier });
-  await codes(db).insertOne({ identifier, tokenHash, expires, attempts: 0 });
+/** Stores a new code, replacing any earlier one for the same person (one document per person). */
+export async function saveSignInCode(
+  db: Db,
+  identifier: string,
+  tokenHash: string,
+  expires: Date,
+) {
+  await codes(db).updateOne(
+    { identifier },
+    { $set: { identifier, tokenHash, expires, attempts: 0 } },
+    { upsert: true },
+  );
 }
 
-/** Uses up the code if it matches. A wrong guess counts against the live code. */
-export async function useSignInCode(db: Db, identifier: string, tokenHash: string) {
-  const hit = await codes(db).findOneAndDelete({ identifier, tokenHash, attempts: { $lt: CODE_ATTEMPTS } });
-  if (hit) return { identifier: hit.identifier, token: hit.tokenHash, expires: hit.expires };
-  const live = await codes(db).findOneAndUpdate({ identifier }, { $inc: { attempts: 1 } }, { returnDocument: "after" });
-  if (live && live.attempts >= CODE_ATTEMPTS) await codes(db).deleteMany({ identifier });
+/**
+ * Uses up the code if it matches. Every guess is counted first, in one step, so many guesses sent
+ * at the same time still get only CODE_ATTEMPTS chances between them.
+ */
+export async function useSignInCode(
+  db: Db,
+  identifier: string,
+  tokenHash: string,
+) {
+  const live = await codes(db).findOneAndUpdate(
+    { identifier, attempts: { $lt: CODE_ATTEMPTS } },
+    { $inc: { attempts: 1 } },
+    { returnDocument: "after" },
+  );
+  if (!live) return null;
+  if (live.tokenHash === tokenHash) {
+    const gone = await codes(db).deleteOne({ _id: live._id, tokenHash });
+    return gone.deletedCount === 1
+      ? {
+          identifier: live.identifier,
+          token: live.tokenHash,
+          expires: live.expires,
+        }
+      : null;
+  }
+  if (live.attempts >= CODE_ATTEMPTS)
+    await codes(db).deleteOne({
+      _id: live._id,
+      attempts: { $gte: CODE_ATTEMPTS },
+    });
   return null;
+}
+
+/** Is there still a usable code for this person? (After a wrong guess: try again, or ask for a new one.) */
+export async function hasLiveSignInCode(
+  db: Db,
+  identifier: string,
+  now = new Date(),
+) {
+  return Boolean(
+    await codes(db).findOne({
+      identifier,
+      attempts: { $lt: CODE_ATTEMPTS },
+      expires: { $gt: now },
+    }),
+  );
 }

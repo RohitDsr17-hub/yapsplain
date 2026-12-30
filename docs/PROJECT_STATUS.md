@@ -138,9 +138,10 @@ What was added
 - Sending uses any email account that can send mail (SMTP). For now that's free with your own Gmail and an app password (about 500 emails a day); steps are in deploy/README.md. With a domain later, a service like Brevo or Resend can send from codes@yapsplain.ai by changing two settings.
 - The code store is built so a phone number can use it later (F45).
 - If email sending isn't set up, the email option is simply hidden.
+- After code review and hand testing: guesses sent all at once still get only 5 tries; asking many times at once leaves one code; a code (or a link with one) only works in the browser that asked for it; everyone sees the same "If this email is invited, we've sent a code" page, so it doesn't reveal who is invited; asking for a code changes nothing in anyone's account; a typo keeps you on the code page; a pasted "123 456" works; someone who joined by code gets their name and photo from Google the first time they use it.
 
 How it was checked
-- 76 tests pass, including: a code works once, only the newest works, five wrong guesses use it up, and someone else's code doesn't work.
+- 79 tests pass, including: a code works once, only the newest works, five wrong guesses use it up (also when 41 arrive at once), asking 10 times at once leaves one code, someone else's code doesn't work, and asking for a code changes nothing.
 - In a browser on a phone size, with a local test mail server: an uninvited email got "This account isn't invited yet"; an invited one got the code email, a wrong code showed "That code didn't work or has expired", and the right code then signed in and went to the page they wanted (/explainers), creating their account and workspace and using up their invite.
 
 ### F09 follow-up: sign-in safety fixes (PR #8, 30 Dec 2026)

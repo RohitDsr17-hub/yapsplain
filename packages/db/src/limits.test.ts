@@ -2,7 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import { closeClient, getClient } from "./client";
 import { istDay, returnDailyAllowance, takeDailyAllowance } from "./limits";
-import { claimNextVideo, createExplainer, getExplainer, queueVideo, requeueVideo, savePlan } from "./explainers";
+import {
+  claimNextVideo,
+  createExplainer,
+  getExplainer,
+  queueVideo,
+  requeueVideo,
+  savePlan,
+} from "./explainers";
 import { ensureDatabase } from "./setup";
 
 describe("istDay", () => {
@@ -28,12 +35,21 @@ describe.skipIf(!url)("daily allowances and requeue (real MongoDB)", () => {
   it("allows `limit` per day, gives one back, and starts again the next day", async () => {
     const day1 = new Date("2026-12-30T06:00:00Z");
     const got = [];
-    for (let i = 0; i < 4; i++) got.push(await takeDailyAllowance(db, "videos", "u1", 3, day1));
+    for (let i = 0; i < 4; i++)
+      got.push(await takeDailyAllowance(db, "videos", "u1", 3, day1));
     expect(got).toEqual([true, true, true, false]);
     await returnDailyAllowance(db, "videos", "u1", day1);
     expect(await takeDailyAllowance(db, "videos", "u1", 3, day1)).toBe(true);
     expect(await takeDailyAllowance(db, "videos", "u2", 3, day1)).toBe(true);
-    expect(await takeDailyAllowance(db, "videos", "u1", 3, new Date("2026-12-31T06:00:00Z"))).toBe(true);
+    expect(
+      await takeDailyAllowance(
+        db,
+        "videos",
+        "u1",
+        3,
+        new Date("2026-12-31T06:00:00Z"),
+      ),
+    ).toBe(true);
     expect(await takeDailyAllowance(db, "videos", "u1", 0, day1)).toBe(false);
   });
 
@@ -41,10 +57,15 @@ describe.skipIf(!url)("daily allowances and requeue (real MongoDB)", () => {
     const me = { workspaceId: new ObjectId(), userId: new ObjectId() };
     const e = await createExplainer(db, me, "How do volcanoes erupt and why?");
     await savePlan(db, e._id, { plan: {}, attempts: 1 });
-    await queueVideo(db, me.workspaceId, e._id, { voice: "sarah", theme: "light" });
+    await queueVideo(db, me.workspaceId, e._id, {
+      voice: "sarah",
+      theme: "light",
+    });
     expect((await claimNextVideo(db))?._id.equals(e._id)).toBe(true);
     await requeueVideo(db, e._id);
-    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status).toBe("videoQueued");
+    expect(
+      (await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status,
+    ).toBe("videoQueued");
     expect((await claimNextVideo(db))?._id.equals(e._id)).toBe(true);
   });
 });

@@ -6,7 +6,10 @@ import { z } from "zod";
 
 const objectId = z.instanceof(ObjectId);
 /** Emails are stored lower-case everywhere, so sign-in can match an invite exactly. */
-const email = z.string().email().refine((e) => e === e.toLowerCase(), "email must be lower-case");
+const email = z
+  .string()
+  .email()
+  .refine((e) => e === e.toLowerCase(), "email must be lower-case");
 /** Free videos per person before a paid plan is needed. */
 export const FREE_VIDEO_LIMIT = 3;
 
@@ -68,10 +71,17 @@ export type AppSettings = z.infer<typeof appSettingsSchema>;
 
 /** A new workspace with every default filled in. */
 export function newWorkspace(ownerId: ObjectId, now = new Date()): Workspace {
-  return workspaceSchema.parse({ _id: new ObjectId(), ownerId, createdAt: now, updatedAt: now });
+  return workspaceSchema.parse({
+    _id: new ObjectId(),
+    ownerId,
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 /** True when a free user still has free videos left (paid and founder plans use their plan's limits). */
-export function hasFreeVideosLeft(user: Pick<User, "plan" | "freeVideosUsed">): boolean {
+export function hasFreeVideosLeft(
+  user: Pick<User, "plan" | "freeVideosUsed">,
+): boolean {
   return user.plan !== "free" || user.freeVideosUsed < FREE_VIDEO_LIMIT;
 }

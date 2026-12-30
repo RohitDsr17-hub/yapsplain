@@ -34,7 +34,10 @@ export async function checkDatabase(): Promise<DbHealth> {
     await (await getDb()).command({ ping: 1 });
     return { status: "ok", ms: Date.now() - start };
   } catch (err) {
-    console.error("[db] health check failed:", err instanceof Error ? err.message : err);
+    console.error(
+      "[db] health check failed:",
+      err instanceof Error ? err.message : err,
+    );
     return { status: "error", error: "database unreachable or not set up" };
   }
 }
