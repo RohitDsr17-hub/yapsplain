@@ -139,15 +139,22 @@ export async function prepareSignIn(
     ? await users.findOne({ _id: linked.userId })
     : await users.findOne({ email });
   if (!user) return canSignIn(db, email, now);
+  // The email's user already has a different Google account linked: don't link a second one
+  // (an address can later be handed to someone else).
+  if (
+    !linked &&
+    (await db
+      .collection("authAccounts")
+      .findOne({ userId: user._id, provider: login.provider }))
+  )
+    return "notInvited";
   const set: Partial<User> = {};
   if (user.status !== "active") {
-    const invite = await db
-      .collection<Invite>("invites")
-      .findOne({
-        email: user.email,
-        status: "pending",
-        expiresAt: { $gt: now },
-      });
+    const invite = await db.collection<Invite>("invites").findOne({
+      email: user.email,
+      status: "pending",
+      expiresAt: { $gt: now },
+    });
     if (!invite) return "removed";
     set.status = "active";
     set.dailyVideoLimit = invite.dailyVideoLimit;

@@ -7,6 +7,10 @@ describe("safe paths", () => {
     for (const bad of [
       "//evil.com",
       "/\\evil.com",
+      "/\t/evil.com",
+      "/\t\\evil.com",
+      "/\n/evil.com",
+      "/%09/evil.com/../..//evil.com",
       "https://evil.com",
       "",
       undefined,

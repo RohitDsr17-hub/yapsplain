@@ -100,13 +100,11 @@ describe.skipIf(!url)("people (real MongoDB)", () => {
     const boss = await createUserWithWorkspace(db, {
       email: "boss@example.com",
     });
-    await db
-      .collection("sessions")
-      .insertOne({
-        sessionToken: "t1",
-        userId: boss._id,
-        expires: new Date(Date.now() + 864e5),
-      });
+    await db.collection("sessions").insertOne({
+      sessionToken: "t1",
+      userId: boss._id,
+      expires: new Date(Date.now() + 864e5),
+    });
     expect(await endSessionOfOtherPerson(db, "t1", "Boss@example.com")).toBe(
       false,
     ); // same person: keep it
@@ -154,13 +152,11 @@ describe.skipIf(!url)("people (real MongoDB)", () => {
         .collection("invites")
         .countDocuments({ email: "sam@example.com", status: "pending" }),
     ).toBe(0);
-    await db
-      .collection("authAccounts")
-      .insertOne({
-        provider: "google",
-        providerAccountId: "sam-id",
-        userId: sam._id,
-      });
+    await db.collection("authAccounts").insertOne({
+      provider: "google",
+      providerAccountId: "sam-id",
+      userId: sam._id,
+    });
     expect(
       await prepareSignIn(db, google("sam.new@example.com", "sam-id")),
     ).toBe("allowed");
