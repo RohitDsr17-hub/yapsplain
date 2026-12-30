@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { safeLocalPath } from "@/lib/safe-path";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getDb, hasLiveSignInCode, normalizeEmail } from "@yap/db";
+import { normalizeEmail } from "@yap/db";
 import { emailConfigured } from "@/lib/email-code";
 import { CODE_BACK_COOKIE, CODE_EMAIL_COOKIE } from "./code/shared";
 import { auth, googleConfigured, signIn } from "@/auth";
@@ -37,8 +37,8 @@ export default async function SignInPage({
   if (error === "Verification") {
     const asked = (await cookies()).get(CODE_EMAIL_COOKIE)?.value;
     if (!asked) shown = "otherBrowser";
-    else if (await hasLiveSignInCode(await getDb(), asked))
-      redirect("/signin/code?error=wrong");
+    // Same page for everyone, invited or not, so it doesn't reveal who is invited.
+    else redirect("/signin/code?error=wrong");
   }
 
   const message = shown

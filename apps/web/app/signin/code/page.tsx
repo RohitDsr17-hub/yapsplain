@@ -41,7 +41,8 @@ export default async function CodePage({
           role="alert"
           className="mt-6 rounded-md border border-danger bg-surface px-4 py-3 text-[15px] text-ink"
         >
-          That code didn&apos;t match. Check it and try again.
+          That code didn&apos;t work. Check it and try again, or ask for a new
+          one.
         </p>
       )}
       <form
