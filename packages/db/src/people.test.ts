@@ -162,6 +162,9 @@ describe.skipIf(!url)("people (real MongoDB)", () => {
     ).toBe("allowed");
     expect(await prepareSignIn(db, google("stranger@example.com"))).toBe(
       "notInvited",
-    );
+    );    // Another Google account with Sam's address isn't linked to Sam.
+    expect(
+      await prepareSignIn(db, google("sam@example.com", "someone-else")),
+    ).toBe("notInvited");
   });
 });
