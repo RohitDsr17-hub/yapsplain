@@ -10,7 +10,7 @@ export const IDEA_MAX = 2000;
 /** A storyboard still "planning" after this long is treated as failed (the server restarted mid-way). */
 export const PLANNING_STALE_MS = 15 * 60 * 1000;
 
-export const explainerStatus = z.enum(["planning", "planFailed", "planReady", "videoQueued", "rendering", "renderFailed", "videoReady"]);
+export const explainerStatus = z.enum(["planning", "planFailed", "planReady", "revising", "videoQueued", "rendering", "renderFailed", "videoReady"]);
 export type ExplainerStatus = z.infer<typeof explainerStatus>;
 
 export const ideaText = z
@@ -32,6 +32,10 @@ export interface Explainer {
   planAttempts: number;
   planModel: string | null;
   planStartedAt: Date | null;
+  /** The last change asked of the AI ("make it shorter"), while it is being made or after it failed. */
+  revisionRequest?: string | null;
+  /** Why the last change couldn't be made (the storyboard stays as it was). */
+  revisionError?: string | null;
   // Making the video (voice, timing, render). Filled once the person presses Make the video.
   voice?: VoiceChoice;
   theme?: "light" | "dark";
@@ -133,11 +137,16 @@ export async function restartPlanning(db: Db, workspaceId: ObjectId, id: ObjectI
 /** Storyboards still "planning" that started before `before` (a server restart, or stuck for too
  *  long) are marked failed so the person can retry. */
 export async function failStalePlanning(db: Db, before = new Date(Date.now() - PLANNING_STALE_MS)) {
+  // An interrupted change keeps the storyboard it started from.
+  const revisions = await col(db).updateMany(
+    { status: "revising", planStartedAt: { $lt: before } },
+    { $set: { status: "planReady", revisionError: "Your change was interrupted. Please ask again.", updatedAt: new Date() } },
+  );
   const r = await col(db).updateMany(
     { status: "planning", planStartedAt: { $lt: before } },
     { $set: { status: "planFailed", planError: "This was interrupted. Please try again.", updatedAt: new Date() } },
   );
-  return r.modifiedCount;
+  return r.modifiedCount + revisions.modifiedCount;
 }
 
 // ---- Making the video ----
@@ -234,4 +243,56 @@ export async function requeueVideo(db: Db, id: ObjectId) {
     { _id: id, status: "rendering" },
     { $set: { status: "videoQueued", renderStep: "Waiting for its turn", renderProgress: 0, renderStartedAt: null, renderHeartbeatAt: null, updatedAt: new Date() } },
   );
+}
+
+// ---- Reviewing the storyboard ----
+
+/** States where the storyboard can be changed: before the video, or after one finished or failed. */
+export const EDITABLE: ExplainerStatus[] = ["planReady", "renderFailed", "videoReady"];
+export const REVISION_MAX = 500;
+export const revisionText = z
+  .string()
+  .trim()
+  .min(3, "Say what should change.")
+  .max(REVISION_MAX, `Keep it under ${REVISION_MAX} characters.`);
+
+/** Saves a hand-edited storyboard. A new video is needed afterwards; the last one stays watchable. */
+export async function saveEditedPlan(db: Db, workspaceId: ObjectId, id: ObjectId, plan: unknown, title?: string) {
+  const r = await col(db).updateOne(
+    { _id: id, workspaceId, status: { $in: EDITABLE } },
+    { $set: { plan, ...(title ? { title } : {}), status: "planReady", revisionError: null, updatedAt: new Date() } },
+  );
+  return r.modifiedCount === 1;
+}
+
+/** Starts an AI change of the storyboard. Returns the explainer as it was, or null if it can't be changed now. */
+export async function startRevision(db: Db, workspaceId: ObjectId, id: ObjectId, request: string, now = new Date()) {
+  return col(db).findOneAndUpdate(
+    { _id: id, workspaceId, status: { $in: EDITABLE } },
+    { $set: { status: "revising", revisionRequest: request, revisionError: null, planStartedAt: now, updatedAt: now } },
+    { returnDocument: "before" },
+  );
+}
+
+export async function saveRevision(db: Db, id: ObjectId, result: { plan: unknown; title?: string; attempts: number; model?: string }) {
+  await col(db).updateOne(
+    { _id: id, status: "revising" },
+    {
+      $set: {
+        status: "planReady",
+        plan: result.plan,
+        ...(result.title ? { title: result.title } : {}),
+        revisionRequest: null,
+        revisionError: null,
+        planModel: result.model ?? null,
+        updatedAt: new Date(),
+      },
+      $inc: { planAttempts: result.attempts },
+    },
+  );
+}
+
+/** The change failed: the storyboard stays as it was, with a message. */
+export async function failRevision(db: Db, id: ObjectId, message: string) {
+  await col(db).updateOne({ _id: id, status: "revising" }, { $set: { status: "planReady", revisionError: message, updatedAt: new Date() } });
 }

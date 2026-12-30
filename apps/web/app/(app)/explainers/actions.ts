@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   FREE_VIDEO_LIMIT,
+  revisionText,
+  saveEditedPlan,
+  startRevision,
   STORYBOARDS_PER_DAY,
   returnDailyAllowance,
   takeDailyAllowance,
@@ -21,7 +24,8 @@ import {
   voiceChoice,
 } from "@yap/db";
 import { currentOwner } from "@/lib/current-user";
-import { startPlanning } from "@/lib/planning";
+import { startPlanning, startRevisionJob } from "@/lib/planning";
+import { MAX_SECONDS, MIN_SECONDS, ScenePlan, editScene, estimateSeconds } from "@yap/scene-schema";
 
 export interface IdeaFormState {
   error?: string;
@@ -101,6 +105,62 @@ export async function makeVideo(_prev: MakeVideoState, form: FormData): Promise<
     if (limited) await returnDailyAllowance(db, "videos", uid);
     return { error: "This video is already being made." };
   }
+  revalidatePath(`/explainers/${id}`);
+  return {};
+}
+
+export interface ReviewFormState {
+  error?: string;
+  warning?: string;
+  saved?: number;
+  text?: string;
+}
+
+/** Saves a hand edit of one scene's narration and headline. */
+export async function saveSceneEdit(_prev: ReviewFormState, form: FormData): Promise<ReviewFormState> {
+  const owner = await currentOwner();
+  const id = String(form.get("id") ?? "");
+  const sceneId = String(form.get("sceneId") ?? "");
+  const narration = String(form.get("narration") ?? "");
+  const onScreenText = form.has("onScreenText") ? String(form.get("onScreenText")) : undefined;
+  const db = await getDb();
+  const explainer = await getExplainer(db, owner.workspaceId, id);
+  const plan = explainer ? ScenePlan.safeParse(explainer.plan) : null;
+  if (!explainer || !plan?.success) return { error: "This storyboard can't be edited right now." };
+  const r = editScene(plan.data, sceneId, { narration, onScreenText });
+  if (!r.plan) return { error: r.problems[0] ?? "That edit isn't valid." };
+  if (!(await saveEditedPlan(db, owner.workspaceId, explainer._id, r.plan)))
+    return { error: "This storyboard can't be edited while it's being changed or made into a video." };
+  revalidatePath(`/explainers/${id}`);
+  const secs = Math.round(estimateSeconds(r.plan));
+  const outside = secs < MIN_SECONDS - 5 || secs > MAX_SECONDS + 5;
+  return {
+    saved: Date.now(),
+    warning: outside ? `Saved. The video would now be about ${secs} seconds; ${MIN_SECONDS} to ${MAX_SECONDS} works best.` : undefined,
+  };
+}
+
+/** Asks the AI to change the storyboard ("make it shorter", "add an example"). */
+export async function askForChanges(_prev: ReviewFormState, form: FormData): Promise<ReviewFormState> {
+  const owner = await currentOwner();
+  const id = String(form.get("id") ?? "");
+  const raw = String(form.get("request") ?? "");
+  const request = revisionText.safeParse(raw);
+  if (!request.success) return { error: request.error.issues[0]?.message, text: raw };
+  const db = await getDb();
+  const user = await db.collection<User>("users").findOne({ _id: owner.userId });
+  const uid = owner.userId.toHexString();
+  const limited = user?.role !== "admin";
+  if (limited && !(await takeDailyAllowance(db, "storyboards", uid, STORYBOARDS_PER_DAY)))
+    return { error: `You've used today's ${STORYBOARDS_PER_DAY} storyboard requests. You can ask again tomorrow.`, text: raw };
+  const _id = parseId(id);
+  const before = _id ? await startRevision(db, owner.workspaceId, _id, request.data) : null;
+  const plan = before ? ScenePlan.safeParse(before.plan) : null;
+  if (!before || !plan?.success) {
+    if (limited) await returnDailyAllowance(db, "storyboards", uid);
+    return { error: "This storyboard can't be changed right now.", text: raw };
+  }
+  startRevisionJob(before._id, before.idea, plan.data, request.data);
   revalidatePath(`/explainers/${id}`);
   return {};
 }

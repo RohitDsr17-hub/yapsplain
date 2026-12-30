@@ -61,3 +61,21 @@ describe("Gemini fallbacks", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("revisePlan", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("sends the idea, the current storyboard and the request", async () => {
+    const { revisePlan } = await import("./gemini");
+    let body: any;
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return ok();
+    });
+    const current = JSON.parse(plan);
+    const r = await revisePlan("water cycle", current, "Make it shorter", "key");
+    expect(r.plan.title).toBe(current.title);
+    expect(body.contents.map((c: any) => c.role)).toEqual(["user", "model", "user"]);
+    expect(body.contents[1].parts[0].text).toBe(JSON.stringify(current));
+    expect(body.contents[2].parts[0].text).toContain("Make it shorter");
+  });
+});

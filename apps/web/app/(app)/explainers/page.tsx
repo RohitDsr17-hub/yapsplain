@@ -10,6 +10,7 @@ const STATUS: Record<ExplainerStatus, { label: string; cls: string }> = {
   planning: { label: "Planning", cls: "text-cool" },
   planFailed: { label: "Needs a retry", cls: "text-danger" },
   planReady: { label: "Storyboard ready", cls: "text-cool" },
+  revising: { label: "Changing the storyboard", cls: "text-cool" },
   videoQueued: { label: "Waiting to be made", cls: "text-cool" },
   rendering: { label: "Making the video", cls: "text-cool" },
   renderFailed: { label: "Video needs a retry", cls: "text-danger" },

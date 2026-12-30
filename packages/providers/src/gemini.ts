@@ -158,20 +158,8 @@ async function callGemini(apiKey: string, contents: unknown[]) {
   throw last;
 }
 
-/** Idea to validated scene plan. Retries once with the problems appended (design doc). */
-export async function planFromIdea(
-  idea: string,
-  apiKey = process.env.GEMINI_API_KEY,
-): Promise<PlanResult> {
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
-  const contents: any[] = [
-    {
-      role: "user",
-      parts: [
-        { text: `Make the storyboard for this explainer idea:\n\n${idea}` },
-      ],
-    },
-  ];
+/** Asks for a storyboard, checks it, and asks once more with the problems if it fails (design doc). */
+async function planLoop(apiKey: string, contents: any[]): Promise<PlanResult> {
   let lastProblems: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     const { text, usage, model } = await callGemini(apiKey, contents);
@@ -180,27 +168,39 @@ export async function planFromIdea(
       const parsed = ScenePlan.safeParse(JSON.parse(text));
       if (parsed.success) {
         problems = checkPlan(parsed.data);
-        if (!problems.length)
-          return { plan: parsed.data, attempts: attempt, model, usage };
-      } else
-        problems = parsed.error.issues.map(
-          (i) => `${i.path.join(".")}: ${i.message}`,
-        );
+        if (!problems.length) return { plan: parsed.data, attempts: attempt, model, usage };
+      } else problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
     } catch (e) {
       problems = [`Response was not valid JSON: ${(e as Error).message}`];
     }
     lastProblems = problems;
     contents.push({ role: "model", parts: [{ text }] });
-    contents.push({
+    contents.push({ role: "user", parts: [{ text: `Fix these problems and return the full corrected storyboard:\n- ${problems.join("\n- ")}` }] });
+  }
+  throw new Error(`Storyboard failed validation twice:\n- ${lastProblems.join("\n- ")}`);
+}
+
+const ideaPrompt = (idea: string) => `Make the storyboard for this explainer idea:\n\n${idea}`;
+
+/** Idea to validated scene plan. */
+export async function planFromIdea(idea: string, apiKey = process.env.GEMINI_API_KEY): Promise<PlanResult> {
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+  return planLoop(apiKey, [{ role: "user", parts: [{ text: ideaPrompt(idea) }] }]);
+}
+
+/** The current storyboard changed the way the person asks ("make it shorter", "add an example"). */
+export async function revisePlan(idea: string, plan: ScenePlan, request: string, apiKey = process.env.GEMINI_API_KEY): Promise<PlanResult> {
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+  return planLoop(apiKey, [
+    { role: "user", parts: [{ text: ideaPrompt(idea) }] },
+    { role: "model", parts: [{ text: JSON.stringify(plan) }] },
+    {
       role: "user",
       parts: [
         {
-          text: `Fix these problems and return the full corrected storyboard:\n- ${problems.join("\n- ")}`,
+          text: `Change this storyboard as follows, keeping everything else that works:\n\n${request}\n\nReturn the full updated storyboard. All the rules still apply, including the 60 to 90 second length.`,
         },
       ],
-    });
-  }
-  throw new Error(
-    `Storyboard failed validation twice:\n- ${lastProblems.join("\n- ")}`,
-  );
+    },
+  ]);
 }

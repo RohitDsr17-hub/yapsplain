@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FREE_VIDEO_LIMIT, getDb, getExplainer, queuePosition, type User } from "@yap/db";
+import { EDITABLE, FREE_VIDEO_LIMIT, getDb, getExplainer, queuePosition, type User } from "@yap/db";
 import { ScenePlan } from "@yap/scene-schema";
 import { currentOwner } from "@/lib/current-user";
 import { StillPlanning } from "@/components/explainers/still-planning";
 import { Storyboard, estimateSeconds } from "@/components/explainers/storyboard";
 import { MakeVideoForm } from "@/components/explainers/make-video-form";
+import { AskForChanges } from "@/components/explainers/ask-for-changes";
 import { MakingVideo } from "@/components/explainers/making-video";
 import { retryPlanning } from "../actions";
 
@@ -27,16 +28,21 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
     freeLeft === null ? undefined : freeLeft > 0 ? `Uses 1 of your free videos (${freeLeft} of ${FREE_VIDEO_LIMIT} left).` : `You've used your ${FREE_VIDEO_LIMIT} free videos.`;
   const defaults = { voice: explainer.voice ?? "sarah", theme: explainer.theme ?? "light" };
   const ahead = status === "videoQueued" && explainer.queuedAt ? await queuePosition(db, explainer.queuedAt) : 0;
+  const editable = EDITABLE.includes(status);
   const videoVersion = explainer.videoFinishedAt?.getTime() ?? 0;
-  const stepLabel = status === "videoReady" ? "Step 4 of 4 · Watch and download" : hasPlan && status !== "planReady" ? "Step 3 of 4 · Make the video" : "Step 2 of 4 · Storyboard";
+  const stepLabel = status === "videoReady" ? "Step 4 of 4 · Watch and download" : hasPlan && status !== "planReady" && status !== "revising" ? "Step 3 of 4 · Make the video" : "Step 2 of 4 · Storyboard";
 
   return (
     <section className="flex max-w-4xl flex-col gap-6">
       <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-cool lg:text-xs">{stepLabel}</p>
       <h1 className="font-display text-[clamp(36px,6vw,56px)] uppercase leading-[0.95] [overflow-wrap:anywhere]">{explainer.title}</h1>
 
-      {explainer.status === "planning" && (
-        <StillPlanning startedAt={(explainer.planStartedAt ?? explainer.createdAt).toISOString()} idea={explainer.idea} />
+      {(status === "planning" || status === "revising") && (
+        <StillPlanning
+          startedAt={(explainer.planStartedAt ?? explainer.createdAt).toISOString()}
+          idea={status === "revising" ? (explainer.revisionRequest ?? "") : explainer.idea}
+          changing={status === "revising"}
+        />
       )}
 
       {explainer.status === "planFailed" && (
@@ -95,7 +101,8 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
             <span>{plan.data.scenes.length} scenes</span>
             <span>About {estimateSeconds(plan.data)} seconds</span>
           </div>
-          <Storyboard plan={plan.data} />
+          {editable && <AskForChanges id={id} lastError={explainer.revisionError} lastRequest={explainer.revisionRequest} />}
+          <Storyboard plan={plan.data} editId={editable ? id : undefined} />
           {status === "planReady" && <MakeVideoForm id={id} note={freeNote} defaults={defaults} />}
           {status === "videoReady" && (
             <MakeVideoForm id={id} note={freeLeft === null ? undefined : freeLeft > 0 ? `Making it again uses 1 of your free videos (${freeLeft} of ${FREE_VIDEO_LIMIT} left).` : `You've used your ${FREE_VIDEO_LIMIT} free videos.`} defaults={defaults} />

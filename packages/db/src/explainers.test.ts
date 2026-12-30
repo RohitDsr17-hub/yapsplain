@@ -108,3 +108,43 @@ describe.skipIf(!url)("video queue (real MongoDB)", () => {
     for (let i = 0; i < 5; i++) expect(await useFreeVideo(db, admin)).toBe(true);
   });
 });
+
+describe.skipIf(!url)("storyboard review (real MongoDB)", () => {
+  let db: Db;
+  const dbName = `yap_review_${Date.now()}`;
+  const me = { workspaceId: new ObjectId(), userId: new ObjectId() };
+  beforeAll(async () => {
+    db = (await getClient(url)).db(dbName);
+    await ensureDatabase(db);
+  });
+  afterAll(async () => {
+    await db.dropDatabase();
+    await closeClient();
+  });
+
+  it("edits and AI changes only when the storyboard isn't busy, and a failed change keeps the old one", async () => {
+    const { saveEditedPlan, startRevision, saveRevision, failRevision } = await import("./explainers");
+    const e = await createExplainer(db, me, "How do bees make honey from flowers?");
+    expect(await saveEditedPlan(db, me.workspaceId, e._id, { v: 1 })).toBe(false); // still planning
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    expect(await saveEditedPlan(db, new ObjectId(), e._id, { v: 2 })).toBe(false); // someone else's
+    expect(await saveEditedPlan(db, me.workspaceId, e._id, { v: 2 })).toBe(true);
+    const before = await startRevision(db, me.workspaceId, e._id, "Make it shorter");
+    expect(before?.plan).toEqual({ v: 2 });
+    expect(await startRevision(db, me.workspaceId, e._id, "again")).toBeNull(); // already changing
+    await failRevision(db, e._id, "busy");
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 2 }, revisionError: "busy" });
+    await startRevision(db, me.workspaceId, e._id, "Make it shorter");
+    await saveRevision(db, e._id, { plan: { v: 3 }, title: "Bees", attempts: 1 });
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 3 }, title: "Bees", revisionError: null });
+  });
+
+  it("an interrupted change goes back to the storyboard it started from", async () => {
+    const { startRevision } = await import("./explainers");
+    const e = await createExplainer(db, me, "Why does ice float on water?");
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    await startRevision(db, me.workspaceId, e._id, "Simpler", new Date(Date.now() - 60_000));
+    await failStalePlanning(db, new Date());
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 1 } });
+  });
+});
