@@ -277,7 +277,7 @@ export async function revisePlan(
         role: "user",
         parts: [
           {
-            text: `Change this storyboard as follows, keeping everything else that works:\n\n${request}\n\nReturn the full updated storyboard. All the rules still apply, including the 60 to 90 second length.`,
+            text: `Change this storyboard as follows, changing only what this asks for:\n\n${request}\n\nReturn the full updated storyboard. Copy every scene the request doesn't need to change exactly as it is, word for word, with the same id, narration, headline and cues. All the rules still apply, including the 60 to 90 second length.`,
           },
         ],
       },
