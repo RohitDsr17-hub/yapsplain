@@ -1,6 +1,12 @@
 /** The app's main sections. One list drives the laptop sidebar and the phone tab bar,
  *  so both always agree (and the native apps can copy it later). */
-export type NavKey = "home" | "explainers" | "create" | "calendar" | "settings" | "team";
+export type NavKey =
+  | "home"
+  | "explainers"
+  | "create"
+  | "calendar"
+  | "settings"
+  | "team";
 
 export interface NavItem {
   key: NavKey;
@@ -18,7 +24,13 @@ export const NAV: Record<NavKey, NavItem> = {
 };
 
 /** Laptop sidebar, top to bottom. Team is admin-only once sign-in exists (F09/F11). */
-export const SIDEBAR: NavItem[] = [NAV.home, NAV.explainers, NAV.calendar, NAV.settings, NAV.team];
+export const SIDEBAR: NavItem[] = [
+  NAV.home,
+  NAV.explainers,
+  NAV.calendar,
+  NAV.settings,
+  NAV.team,
+];
 
 /** Phone bottom tab bar, left to right. Create is the big centre button; Profile opens Settings. */
 export const TAB_BAR: NavItem[] = [
