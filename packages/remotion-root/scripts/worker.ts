@@ -19,7 +19,7 @@ import {
   requeueVideo,
   type Explainer,
 } from "@yap/db";
-import { ScenePlan } from "@yap/scene-schema";
+import { readPlan } from "@yap/scene-schema";
 import { buildRenderInput } from "@yap/timing";
 // Only the version: the components themselves load fonts and only run inside the renderer.
 import { LIBRARY_VERSION } from "@yap/components/src/version";
@@ -53,7 +53,9 @@ async function make(e: Explainer) {
   const id = e._id.toHexString();
   const rel = path.join(e.workspaceId.toHexString(), id);
   const dir = path.join(VIDEO_DIR, rel);
-  const plan = ScenePlan.parse(e.plan);
+  const read = readPlan(e.plan);
+  if (!read.success) throw read.error;
+  const plan = read.data;
   const voice = VOICES[e.voice ?? "sarah"];
   const t0 = Date.now();
   // Voice: first 30% of the progress bar. Render: the rest.
@@ -94,7 +96,12 @@ async function make(e: Explainer) {
   });
   fs.renameSync(tmp, path.join(VIDEO_DIR, file));
   const seconds = input.durationInFrames / 30;
-  await finishRender(db, e._id, { file, seconds, voice: e.voice ?? "sarah", theme: e.theme ?? "light" });
+  await finishRender(db, e._id, {
+    file,
+    seconds,
+    voice: e.voice ?? "sarah",
+    theme: e.theme ?? "light",
+  });
   console.log(
     `[worker] ${id} ready: ${seconds.toFixed(1)} s video, ${chars} voice characters, made in ${Math.round((Date.now() - t0) / 1000)} s`,
   );

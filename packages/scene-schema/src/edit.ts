@@ -85,6 +85,28 @@ export const HARD_MAX_SECONDS = 120;
  * Applies a hand edit to one scene. Returns the new plan, or the problems that stop it
  * (length problems are reported as warnings instead, so a person can still make it shorter or longer).
  */
+/** Reads a stored storyboard. Older edits saved an empty headline as null; treat that as no headline. */
+export function readPlan(raw: unknown) {
+  if (
+    raw &&
+    typeof raw === "object" &&
+    Array.isArray((raw as { scenes?: unknown }).scenes)
+  ) {
+    const r = raw as { scenes: Record<string, unknown>[] };
+    raw = {
+      ...r,
+      scenes: r.scenes.map((s) => {
+        if (s && typeof s === "object" && s.onScreenText === null) {
+          const { onScreenText: _null, ...rest } = s;
+          return rest;
+        }
+        return s;
+      }),
+    };
+  }
+  return ScenePlan.safeParse(raw);
+}
+
 export function editScene(
   plan: ScenePlan,
   sceneId: string,
@@ -95,13 +117,20 @@ export function editScene(
     return { problems: ["That scene no longer exists."], warnings: [] };
   const old = plan.scenes[index]!;
   const narration = edit.narration.replace(/\s+/g, " ").trim();
+  if (wordsOf(narration).length === 0)
+    return {
+      problems: ["The narration needs some words, not only symbols."],
+      warnings: [],
+    };
   const head = edit.onScreenText?.trim();
+  // An empty headline drops the key entirely (an undefined value would be stored as null).
+  const { onScreenText: oldHead, ...rest } = old;
+  const keepHead =
+    edit.onScreenText === undefined ? oldHead : head || undefined;
   const scene = {
-    ...old,
+    ...rest,
     narration,
-    ...(edit.onScreenText === undefined
-      ? {}
-      : { onScreenText: head || undefined }),
+    ...(keepHead ? { onScreenText: keepHead } : {}),
     cues: repairCues(narration, old.cues),
   } as Scene;
   const next = {

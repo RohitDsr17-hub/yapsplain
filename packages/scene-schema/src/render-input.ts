@@ -12,7 +12,11 @@ export const ResolvedCue = z.object({
 });
 export type ResolvedCue = z.infer<typeof ResolvedCue>;
 
-export const CaptionWord = z.object({ text: z.string(), startFrame: z.number().int(), endFrame: z.number().int() });
+export const CaptionWord = z.object({
+  text: z.string(),
+  startFrame: z.number().int(),
+  endFrame: z.number().int(),
+});
 export const CaptionPhrase = z.object({
   text: z.string(),
   /** Absolute frames in the whole video. */

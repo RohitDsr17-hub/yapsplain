@@ -20,7 +20,9 @@ export interface ComponentSpec<P = unknown> {
   needsImage: boolean;
 }
 
-const spec = <S extends z.ZodType>(s: ComponentSpec<z.infer<S>> & { propsSchema: S }) => s;
+const spec = <S extends z.ZodType>(
+  s: ComponentSpec<z.infer<S>> & { propsSchema: S },
+) => s;
 
 // 1. TitleCard: opening scene.
 export const TitleCardProps = z.object({
@@ -33,8 +35,13 @@ export const TitleCard = spec({
   propsSchema: TitleCardProps,
   cueActions: ["showSubtitle"],
   llmGuide: {
-    whenToUse: "First scene only. Big title with one icon; subtitle appears on its cue.",
-    example: { title: "How the water cycle works", subtitle: "Where every raindrop comes from", icon: "Drop" },
+    whenToUse:
+      "First scene only. Big title with one icon; subtitle appears on its cue.",
+    example: {
+      title: "How the water cycle works",
+      subtitle: "Where every raindrop comes from",
+      icon: "Drop",
+    },
   },
   minSeconds: 3,
   needsImage: false,
@@ -42,7 +49,10 @@ export const TitleCard = spec({
 
 // 2. BulletReveal: a short list that builds up item by item.
 export const BulletRevealProps = z.object({
-  bullets: z.array(z.object({ text: shortText(48), icon: Icon })).min(2).max(5),
+  bullets: z
+    .array(z.object({ text: shortText(48), icon: Icon }))
+    .min(2)
+    .max(5),
 });
 export const BulletReveal = spec({
   name: "BulletReveal",
@@ -50,7 +60,8 @@ export const BulletReveal = spec({
   cueActions: ["revealBullet", "highlightBullet"],
   targetsFor: (p) => p.bullets.length,
   llmGuide: {
-    whenToUse: "A list of 2 to 5 short points, each revealed as it is spoken. Safe default.",
+    whenToUse:
+      "A list of 2 to 5 short points, each revealed as it is spoken. Safe default.",
     example: {
       bullets: [
         { text: "Oceans hold most water", icon: "Waves" },
@@ -77,7 +88,11 @@ export const KeywordHighlight = spec({
   llmGuide: {
     whenToUse:
       "One key idea as big kinetic text (3 to 10 words). keywords must be words from phrase; each lights up on its cue.",
-    example: { phrase: "Water never disappears, it only moves", keywords: ["never", "moves"], icon: "ArrowsClockwise" },
+    example: {
+      phrase: "Water never disappears, it only moves",
+      keywords: ["never", "moves"],
+      icon: "ArrowsClockwise",
+    },
   },
   minSeconds: 3,
   needsImage: false,
@@ -85,7 +100,16 @@ export const KeywordHighlight = spec({
 
 // 4. ProcessSteps: a vertical flow of steps joined by arrows.
 export const ProcessStepsProps = z.object({
-  steps: z.array(z.object({ label: shortText(28), detail: shortText(48).optional(), icon: Icon })).min(2).max(5),
+  steps: z
+    .array(
+      z.object({
+        label: shortText(28),
+        detail: shortText(48).optional(),
+        icon: Icon,
+      }),
+    )
+    .min(2)
+    .max(5),
 });
 export const ProcessSteps = spec({
   name: "ProcessSteps",
@@ -93,11 +117,16 @@ export const ProcessSteps = spec({
   cueActions: ["revealStep", "highlightStep"],
   targetsFor: (p) => p.steps.length,
   llmGuide: {
-    whenToUse: "A linear sequence of 2 to 5 steps (A then B then C) that builds as each step is named.",
+    whenToUse:
+      "A linear sequence of 2 to 5 steps (A then B then C) that builds as each step is named.",
     example: {
       steps: [
         { label: "Vapour rises", icon: "Wind" },
-        { label: "Air cools", detail: "Higher up it is colder", icon: "ThermometerCold" },
+        {
+          label: "Air cools",
+          detail: "Higher up it is colder",
+          icon: "ThermometerCold",
+        },
         { label: "Droplets form", icon: "Drop" },
       ],
     },
@@ -109,7 +138,10 @@ export const ProcessSteps = spec({
 // 5. CycleDiagram: stages around a loop.
 export const CycleDiagramProps = z.object({
   center: shortText(24).optional(),
-  stages: z.array(z.object({ label: shortText(20), icon: Icon })).min(3).max(6),
+  stages: z
+    .array(z.object({ label: shortText(20), icon: Icon }))
+    .min(3)
+    .max(6),
 });
 export const CycleDiagram = spec({
   name: "CycleDiagram",
@@ -134,11 +166,24 @@ export const CycleDiagram = spec({
 });
 
 // 6. LabeledDiagram: a central subject with call-out labels.
-export const LabelPosition = z.enum(["topLeft", "topRight", "left", "right", "bottomLeft", "bottomRight"]);
+export const LabelPosition = z.enum([
+  "topLeft",
+  "topRight",
+  "left",
+  "right",
+  "bottomLeft",
+  "bottomRight",
+]);
 export const LabeledDiagramProps = z.object({
   subject: z.object({ label: shortText(24), icon: Icon }),
   labels: z
-    .array(z.object({ text: shortText(24), icon: Icon.optional(), position: LabelPosition }))
+    .array(
+      z.object({
+        text: shortText(24),
+        icon: Icon.optional(),
+        position: LabelPosition,
+      }),
+    )
     .min(2)
     .max(6),
 });
@@ -202,7 +247,14 @@ export const SummaryCard = spec({
   targetsFor: (p) => p.points.length,
   llmGuide: {
     whenToUse: "Last scene: a recap card with 2 to 4 ticked points.",
-    example: { points: ["Sun heats water", "Vapour forms clouds", "Rain refills the land"], icon: "ArrowsClockwise" },
+    example: {
+      points: [
+        "Sun heats water",
+        "Vapour forms clouds",
+        "Rain refills the land",
+      ],
+      icon: "ArrowsClockwise",
+    },
   },
   minSeconds: 4,
   needsImage: false,
@@ -221,4 +273,6 @@ export const COMPONENT_SPECS = [
 
 export type ComponentName = (typeof COMPONENT_SPECS)[number]["name"];
 export const specByName = (name: string): ComponentSpec<any> | undefined =>
-  COMPONENT_SPECS.find((s) => s.name === name) as ComponentSpec<any> | undefined;
+  COMPONENT_SPECS.find((s) => s.name === name) as
+    | ComponentSpec<any>
+    | undefined;

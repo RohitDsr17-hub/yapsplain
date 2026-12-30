@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EDITABLE, FREE_VIDEO_LIMIT, getDb, getExplainer, queuePosition, type User } from "@yap/db";
-import { ScenePlan } from "@yap/scene-schema";
+import { readPlan } from "@yap/scene-schema";
 import { currentOwner } from "@/lib/current-user";
 import { StillPlanning } from "@/components/explainers/still-planning";
 import { Storyboard, estimateSeconds } from "@/components/explainers/storyboard";
@@ -21,7 +21,7 @@ export default async function ExplainerPage({ params }: { params: Promise<{ id: 
   if (!explainer) notFound();
   const status = explainer.status;
   const hasPlan = !["planning", "planFailed"].includes(status);
-  const plan = hasPlan ? ScenePlan.safeParse(explainer.plan) : null;
+  const plan = hasPlan ? readPlan(explainer.plan) : null;
   const user = await db.collection<User>("users").findOne({ _id: owner.userId });
   const freeLeft = user && user.role !== "admin" && user.plan === "free" ? Math.max(0, FREE_VIDEO_LIMIT - user.freeVideosUsed) : null;
   const freeNote =
