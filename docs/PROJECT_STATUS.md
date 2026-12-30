@@ -136,9 +136,10 @@ What was added
 - AI changes send the idea, the current storyboard and your request to Gemini, with the same checks, backup models and retry as a new storyboard. They count towards the 20 storyboard requests a day (no limit for admins).
 - A change interrupted by a restart goes back to the storyboard it started from.
 - After code review: a video that failed stays free to retry even after you edit the storyboard; edits can't make a video longer than 2 minutes; a refused edit keeps what you typed; a failed AI change on a finished video keeps it "Video ready"; a late answer to an older AI request is ignored.
+- After hand testing: clearing a headline works (and any storyboard saved that way earlier opens again); pressing Save with no changes leaves a finished video as it is; a narration of only symbols gets a plain message; an AI change gives up after 6 minutes and keeps your storyboard, and after 4 minutes the screen says it's taking longer than usual.
 
 How it was checked
-- 61 tests pass, including edits that rewrite a narration (every visual still lands on its own spoken word, in order), refusals for bad text, the warning for length, an AI change only while the storyboard isn't busy, another workspace being refused, and a failed or interrupted change keeping the old storyboard.
+- 62 tests pass, including edits that rewrite a narration (every visual still lands on its own spoken word, in order), refusals for bad text, the warning for length, an AI change only while the storyboard isn't busy, another workspace being refused, and a failed or interrupted change keeping the old storyboard.
 - In a browser with real Gemini: a headline and narration edit saved and showed straight away; a 2-character narration got the plain message; "Make it shorter" turned an 8-scene, 85-second storyboard into 6 scenes, about 59 seconds (in 3 minutes 22 seconds while Gemini was busy, through the backup model).
 
 ### F17 to F22 Idea to finished video (30 Dec 2026)

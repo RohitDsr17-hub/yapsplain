@@ -43,8 +43,15 @@ export function StillPlanning({ startedAt, idea, changing = false }: { startedAt
         ))}
       </ol>
       <p className="relative mt-6 max-w-xl text-[15px] opacity-70">
-        {changing ? "This usually takes about a minute." : "This usually takes one to five minutes."} You can leave this page and come back; it keeps going.
+        {changing ? "This usually takes one to four minutes." : "This usually takes one to five minutes."} You can leave this page and come back; it keeps going.
       </p>
+      {seconds > (changing ? 240 : 300) && (
+        <p className="relative mt-3 max-w-xl text-[15px] text-[#22D3EE]">
+          {changing
+            ? "Taking longer than usual: the AI is busy. If it can't finish within six minutes, it stops and your storyboard stays as it was."
+            : "Taking longer than usual: the AI is busy. It keeps trying, and you can come back later."}
+        </p>
+      )}
       <p className="relative mt-4 line-clamp-2 max-w-xl text-[15px] italic opacity-60 [overflow-wrap:anywhere]">&ldquo;{idea}&rdquo;</p>
     </div>
   );

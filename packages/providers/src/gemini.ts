@@ -11,13 +11,19 @@ import {
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
 /** Tried in order when the main model is busy, missing, or its (free tier) quota is used up. */
-export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.5-flash")
+export const GEMINI_FALLBACK_MODELS = (
+  process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.5-flash"
+)
   .split(",")
   .map((m) => m.trim())
   .filter(Boolean);
 /** One Gemini call may take this long before we give up on it. */
 const CALL_TIMEOUT_MS = 180_000;
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
+/** An AI change gives up after this long, keeping the storyboard as it was. */
+export const REVISION_LIMIT_MS = Number(
+  process.env.GEMINI_REVISION_LIMIT_MS ?? 6 * 60_000,
+);
 
 /** JSON Schema for Gemini's structured output, built from the same Zod schema we validate with. */
 export function planJsonSchema() {
@@ -27,21 +33,37 @@ export function planJsonSchema() {
   }) as Record<string, unknown>;
   delete schema.$schema;
   // Gemini handles anyOf more reliably than oneOf.
-  return simplifySchema(JSON.parse(JSON.stringify(schema).replaceAll('"oneOf"', '"anyOf"')));
+  return simplifySchema(
+    JSON.parse(JSON.stringify(schema).replaceAll('"oneOf"', '"anyOf"')),
+  );
 }
 
 /**
  * Drop length, size and pattern limits. Gemini refuses schemas with "too many states";
  * the prompt states the limits and Zod still checks them (with one fix-up retry).
  */
-const DROP = new Set(["minLength", "maxLength", "minItems", "maxItems", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "pattern", "format"]);
+const DROP = new Set([
+  "minLength",
+  "maxLength",
+  "minItems",
+  "maxItems",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "pattern",
+  "format",
+]);
 export function simplifySchema(node: any): any {
   if (Array.isArray(node)) return node.map(simplifySchema);
   if (!node || typeof node !== "object") return node;
   const out: any = {};
   for (const [k, v] of Object.entries(node)) {
     // Inside "properties" the keys are field names, not keywords.
-    if (k === "properties") out[k] = Object.fromEntries(Object.entries(v as object).map(([f, sv]) => [f, simplifySchema(sv)]));
+    if (k === "properties")
+      out[k] = Object.fromEntries(
+        Object.entries(v as object).map(([f, sv]) => [f, simplifySchema(sv)]),
+      );
     // Long enums (the icon list) are listed in the prompt instead.
     else if (k === "enum" && Array.isArray(v) && v.length > 20) continue;
     else if (!DROP.has(k)) out[k] = simplifySchema(v);
@@ -85,11 +107,16 @@ export interface PlanResult {
 /** A busy, missing or failing model: worth trying the fallback model. */
 export class GeminiUnavailable extends Error {}
 
-async function callModel(model: string, apiKey: string, contents: unknown[]) {
+async function callModel(
+  model: string,
+  apiKey: string,
+  contents: unknown[],
+  timeoutMs = CALL_TIMEOUT_MS,
+) {
   let res: Response;
   try {
     res = await fetch(`${API}/${model}:generateContent`, {
-      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
@@ -118,7 +145,9 @@ async function callModel(model: string, apiKey: string, contents: unknown[]) {
     body = await res.json();
   } catch (e) {
     // The connection dropped (or timed out) while the answer was arriving.
-    throw new GeminiUnavailable(`Gemini ${model} answer was cut off: ${(e as Error).message}`);
+    throw new GeminiUnavailable(
+      `Gemini ${model} answer was cut off: ${(e as Error).message}`,
+    );
   }
   const blocked = body.promptFeedback?.blockReason;
   if (blocked)
@@ -128,7 +157,9 @@ async function callModel(model: string, apiKey: string, contents: unknown[]) {
   const candidate = body.candidates?.[0];
   // Ran out of room before finishing the JSON: another model (or the next round) may manage it.
   if (candidate?.finishReason === "MAX_TOKENS")
-    throw new GeminiUnavailable(`Gemini ${model} ran out of room before finishing the storyboard`);
+    throw new GeminiUnavailable(
+      `Gemini ${model} ran out of room before finishing the storyboard`,
+    );
   if (candidate?.finishReason && candidate.finishReason !== "STOP")
     throw new Error(
       `Gemini stopped early (${candidate.finishReason}). Try wording the idea differently.`,
@@ -138,16 +169,33 @@ async function callModel(model: string, apiKey: string, contents: unknown[]) {
   return { text, usage: body.usageMetadata, model };
 }
 
-/** Tries the main model, then each fallback; if all are busy, waits and tries them once more. */
-async function callGemini(apiKey: string, contents: unknown[]) {
+/**
+ * Tries the main model, then each fallback; if all are busy, waits and tries them once more.
+ * With a deadline (ms since epoch), it stops trying once that time has passed.
+ */
+async function callGemini(
+  apiKey: string,
+  contents: unknown[],
+  deadline = Infinity,
+) {
   const models = [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS])];
   const rounds = [0, Number(process.env.GEMINI_RETRY_WAIT_MS ?? 20_000)];
   let last: unknown;
   for (const wait of rounds) {
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    if (wait > 0) {
+      if (Date.now() + wait + 10_000 > deadline) break;
+      await new Promise((r) => setTimeout(r, wait));
+    }
     for (const model of models) {
+      const left = deadline - Date.now();
+      if (left < 10_000) break;
       try {
-        return await callModel(model, apiKey, contents);
+        return await callModel(
+          model,
+          apiKey,
+          contents,
+          Math.min(CALL_TIMEOUT_MS, left),
+        );
       } catch (e) {
         if (!(e instanceof GeminiUnavailable)) throw e;
         console.warn(`[gemini] ${e.message.split("\n")[0]}`);
@@ -155,52 +203,85 @@ async function callGemini(apiKey: string, contents: unknown[]) {
       }
     }
   }
-  throw last;
+  throw last ?? new GeminiUnavailable("Gemini took too long");
 }
 
 /** Asks for a storyboard, checks it, and asks once more with the problems if it fails (design doc). */
-async function planLoop(apiKey: string, contents: any[]): Promise<PlanResult> {
+async function planLoop(
+  apiKey: string,
+  contents: any[],
+  deadline = Infinity,
+): Promise<PlanResult> {
   let lastProblems: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const { text, usage, model } = await callGemini(apiKey, contents);
+    if (attempt > 1 && deadline - Date.now() < 30_000) break;
+    const { text, usage, model } = await callGemini(apiKey, contents, deadline);
     let problems: string[];
     try {
       const parsed = ScenePlan.safeParse(JSON.parse(text));
       if (parsed.success) {
         problems = checkPlan(parsed.data);
-        if (!problems.length) return { plan: parsed.data, attempts: attempt, model, usage };
-      } else problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+        if (!problems.length)
+          return { plan: parsed.data, attempts: attempt, model, usage };
+      } else
+        problems = parsed.error.issues.map(
+          (i) => `${i.path.join(".")}: ${i.message}`,
+        );
     } catch (e) {
       problems = [`Response was not valid JSON: ${(e as Error).message}`];
     }
     lastProblems = problems;
     contents.push({ role: "model", parts: [{ text }] });
-    contents.push({ role: "user", parts: [{ text: `Fix these problems and return the full corrected storyboard:\n- ${problems.join("\n- ")}` }] });
-  }
-  throw new Error(`Storyboard failed validation twice:\n- ${lastProblems.join("\n- ")}`);
-}
-
-const ideaPrompt = (idea: string) => `Make the storyboard for this explainer idea:\n\n${idea}`;
-
-/** Idea to validated scene plan. */
-export async function planFromIdea(idea: string, apiKey = process.env.GEMINI_API_KEY): Promise<PlanResult> {
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
-  return planLoop(apiKey, [{ role: "user", parts: [{ text: ideaPrompt(idea) }] }]);
-}
-
-/** The current storyboard changed the way the person asks ("make it shorter", "add an example"). */
-export async function revisePlan(idea: string, plan: ScenePlan, request: string, apiKey = process.env.GEMINI_API_KEY): Promise<PlanResult> {
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
-  return planLoop(apiKey, [
-    { role: "user", parts: [{ text: ideaPrompt(idea) }] },
-    { role: "model", parts: [{ text: JSON.stringify(plan) }] },
-    {
+    contents.push({
       role: "user",
       parts: [
         {
-          text: `Change this storyboard as follows, keeping everything else that works:\n\n${request}\n\nReturn the full updated storyboard. All the rules still apply, including the 60 to 90 second length.`,
+          text: `Fix these problems and return the full corrected storyboard:\n- ${problems.join("\n- ")}`,
         },
       ],
-    },
+    });
+  }
+  throw new Error(
+    `Storyboard failed validation twice:\n- ${lastProblems.join("\n- ")}`,
+  );
+}
+
+const ideaPrompt = (idea: string) =>
+  `Make the storyboard for this explainer idea:\n\n${idea}`;
+
+/** Idea to validated scene plan. */
+export async function planFromIdea(
+  idea: string,
+  apiKey = process.env.GEMINI_API_KEY,
+): Promise<PlanResult> {
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+  return planLoop(apiKey, [
+    { role: "user", parts: [{ text: ideaPrompt(idea) }] },
   ]);
+}
+
+/** The current storyboard changed the way the person asks ("make it shorter", "add an example"). */
+export async function revisePlan(
+  idea: string,
+  plan: ScenePlan,
+  request: string,
+  apiKey = process.env.GEMINI_API_KEY,
+): Promise<PlanResult> {
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+  return planLoop(
+    apiKey,
+    [
+      { role: "user", parts: [{ text: ideaPrompt(idea) }] },
+      { role: "model", parts: [{ text: JSON.stringify(plan) }] },
+      {
+        role: "user",
+        parts: [
+          {
+            text: `Change this storyboard as follows, keeping everything else that works:\n\n${request}\n\nReturn the full updated storyboard. All the rules still apply, including the 60 to 90 second length.`,
+          },
+        ],
+      },
+    ],
+    Date.now() + REVISION_LIMIT_MS,
+  );
 }
