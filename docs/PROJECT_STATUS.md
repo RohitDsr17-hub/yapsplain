@@ -22,16 +22,16 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 
 | Phase | Done | Total |
 |---|---|---|
-| 1. Video engine | 3 | 4 |
+| 1. Video engine | 4 | 4 |
 | 2. Web app foundations | 4 | 7 |
-| 3. Create a video | 8 | 11 |
-| 4. Library and home | 0 | 3 |
+| 3. Create a video | 9 | 14 |
+| 4. Library and home | 0 | 4 |
 | 5. Daily Picks | 0 | 4 |
 | 6. Publishing | 0 | 5 |
 | 7. Paid plans | 0 | 1 |
 | 8. Learning from results | 0 | 1 |
 | 9. Polish | 0 | 3 |
-| **All** | **15** | **39** |
+| **All** | **17** | **43** |
 
 **Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
@@ -44,7 +44,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F01 | Scene plan format and voice timing maths | ✅ Done | commit `aacb5a3` |
 | F02 | Animation library: 8 scene types, light and dark, local render | ✅ Done | commit `aacb5a3`, `d7db2af` |
 | F03 | AI storyboard (Gemini) and AI voice (ElevenLabs), idea-to-video script | ✅ Done | commit `2f4e3b8`; test video "Why do we have day and night?" (66 s) |
-| F04 | Survive busy AI servers and Gemini's schema limits | 🔍 In review | PR #1 |
+| F04 | Survive busy AI servers and Gemini's schema limits | ✅ Done (PR #1 was replaced by PR #5, which includes its fixes and more) | PR #5 |
 
 ### Phase 2. Web app foundations
 
@@ -63,22 +63,26 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | # | Feature | Status | Proof |
 |---|---|---|---|
 | F12 | New idea screen (type your idea) | ✅ Done | PR #5 |
+| F40 | Brainstorm the idea with the AI before the storyboard (it asks a question or two, suggests angles) | ⏳ Next | |
+| F41 | Idea autosave (a half-typed idea is kept if you leave the page) | ⏳ Not started | |
 | F13 | Speak your idea (speech to text) | ⏳ Not started | |
 | F14 | Background jobs, so long steps run safely | ✅ Done for storyboards (runs inside our server; Inngest not needed on our own server) | PR #5 |
 | F15 | Storyboard generation, with a "Still planning" screen | ✅ Done | PR #5 |
-| F16 | Review storyboard: approve, edit, ask AI for changes | ⏳ Not started | |
+| F16 | Review storyboard: approve, edit, ask AI for changes | ✅ Done | PR #6 |
 | F17 | Voice picker (Sarah, George for now) | ✅ Done (with a Light or Dark look) | PR #5 |
 | F18 | Voiceover and captions step | ✅ Done | PR #5 |
 | F19 | File storage | ✅ Videos are kept on the server's disk for now; cloud storage (S3 or R2) when we outgrow it | PR #5 |
 | F20 | Making the video (rendering) | ✅ Done on our own server (video maker container). Remotion Lambda can be switched in later | PR #5 |
 | F21 | Render queue: fair turns, limits, stuck-render checks | 🚧 One at a time, oldest first; stuck or interrupted renders handled; 3 free videos, a daily video limit per person (default 10) and 20 storyboards a day enforced. Fair turns between people still to do | PR #5 |
 | F22 | Watch and download the finished video | ✅ Done | PR #5 |
+| F42 | Caption and video changes after the video is made (caption style, fix a word, swap a scene's look) | ⏳ Not started | |
 
 ### Phase 4. Library and home
 
 | # | Feature | Status | Proof |
 |---|---|---|---|
 | F23 | Explainers library: list, search, delete | ⏳ Not started | |
+| F43 | Rename an explainer | ⏳ Not started | |
 | F24 | Home dashboard | ⏳ Not started | |
 | F25 | Settings: theme, default voice | ⏳ Not started | |
 
@@ -122,6 +126,21 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F16 Review the storyboard (PR #6, 30 Dec 2026)
+
+**In plain words:** before making the video (or after, to make a better one), you can now change the storyboard two ways. **Edit** on any scene lets you rewrite what the narrator says and the headline on screen. **Ask the AI for changes** takes a plain request ("make it shorter", "use simpler words for class 6", "add a real-life example from India") and rewrites the whole storyboard, with a "Changing your storyboard" screen while it works. If the AI fails, your storyboard stays exactly as it was, with a message. After any change you press Make the video again; your last video stays watchable until then.
+
+What was added
+- Hand edits keep the animations working: if you remove the word a visual was timed to, it moves to a word at the same place in your new sentence. Too-long or empty text gets a plain message. If an edit makes the video much longer or shorter than 60 to 90 seconds, you see a warning, but it still saves.
+- AI changes send the idea, the current storyboard and your request to Gemini, with the same checks, backup models and retry as a new storyboard. They count towards the 20 storyboard requests a day (no limit for admins).
+- A change interrupted by a restart goes back to the storyboard it started from.
+- After code review: a video that failed stays free to retry even after you edit the storyboard; edits can't make a video longer than 2 minutes; a refused edit keeps what you typed; a failed AI change on a finished video keeps it "Video ready"; a late answer to an older AI request is ignored.
+- After hand testing: clearing a headline works (and any storyboard saved that way earlier opens again); pressing Save with no changes leaves a finished video as it is; a narration of only symbols gets a plain message; an AI change gives up after 6 minutes and keeps your storyboard, and after 4 minutes the screen says it's taking longer than usual.
+
+How it was checked
+- 62 tests pass, including edits that rewrite a narration (every visual still lands on its own spoken word, in order), refusals for bad text, the warning for length, an AI change only while the storyboard isn't busy, another workspace being refused, and a failed or interrupted change keeping the old storyboard.
+- In a browser with real Gemini: a headline and narration edit saved and showed straight away; a 2-character narration got the plain message; "Make it shorter" turned an 8-scene, 85-second storyboard into 6 scenes, about 59 seconds (in 3 minutes 22 seconds while Gemini was busy, through the backup model).
 
 ### F17 to F22 Idea to finished video (30 Dec 2026)
 
@@ -256,6 +275,7 @@ Already set up: Gemini API key, ElevenLabs API key (free plan; a paid plan, from
 - 21 Dec 2026: no Vercel. Self-host on our own server.
 - 30 Dec 2026: production on our own AWS server (EC2, Mumbai) with Docker and Caddy, database on MongoDB Atlas; gR wants to test once, when something real works.
 - 30 Dec 2026: 3 free videos per person, subscriptions once posting works (from about ₹999 a month), founder price for early subscribers.
+- 30 Dec 2026: gR agreed to add four features from their course list: AI brainstorming (F40, next), idea autosave (F41), caption and video changes (F42) and renaming (F43). Back to one small feature per PR after PR #5 bundled several.
 - 30 Dec 2026: videos are made on our own server (a video maker container next to the web app) instead of Remotion Lambda, so there's no extra AWS setup. The server moves from t3.small to t3.medium (about $35 to $40 a month). One video at a time, about 5 minutes each. Rendering sits behind one function (`renderVideo`, RENDERER=local), so Lambda can be switched in when demand grows. Finished videos stay on the server's disk for now.
 - 30 Dec 2026: gR chose "Daily Picks, then paid plans". Order: main app, Daily Picks, posting, paid plans, learning.
 - 21 Dec 2026: Premiere is the app's brand (see `packages/brand/tokens.json`). Videos keep their own look.

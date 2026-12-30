@@ -1,4 +1,5 @@
 import { ScenePlan, WORDS_PER_MINUTE, type Scene } from "@yap/scene-schema";
+import { SceneEditor } from "./scene-editor";
 
 const KIND: Record<Scene["component"], string> = {
   TitleCard: "Title",
@@ -38,7 +39,8 @@ export function estimateSeconds(plan: ScenePlan) {
   return Math.round((words / WORDS_PER_MINUTE) * 60);
 }
 
-export function Storyboard({ plan }: { plan: ScenePlan }) {
+/** `editId`: the explainer's id when the person may edit scenes now. */
+export function Storyboard({ plan, editId }: { plan: ScenePlan; editId?: string }) {
   return (
     <ol className="flex flex-col gap-4">
       {plan.scenes.map((scene, i) => (
@@ -64,6 +66,15 @@ export function Storyboard({ plan }: { plan: ScenePlan }) {
                 <span className="font-semibold text-warning">Double-check: </span>
                 {scene.factCheck}
               </p>
+            )}
+            {editId && (
+              <SceneEditor
+                id={editId}
+                sceneId={scene.id}
+                narration={scene.narration}
+                onScreenText={scene.onScreenText}
+                hasHeadline={scene.component !== "TitleCard"}
+              />
             )}
           </div>
         </li>

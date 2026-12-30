@@ -61,3 +61,38 @@ describe("Gemini fallbacks", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("revisePlan", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("sends the idea, the current storyboard and the request", async () => {
+    const { revisePlan } = await import("./gemini");
+    let body: any;
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return ok();
+    });
+    const current = JSON.parse(plan);
+    const r = await revisePlan("water cycle", current, "Make it shorter", "key");
+    expect(r.plan.title).toBe(current.title);
+    expect(body.contents.map((c: any) => c.role)).toEqual(["user", "model", "user"]);
+    expect(body.contents[1].parts[0].text).toBe(JSON.stringify(current));
+    expect(body.contents[2].parts[0].text).toContain("Make it shorter");
+  });
+  it("gives up once the time limit for a change has passed, as busy", async () => {
+    vi.resetModules();
+    process.env.GEMINI_REVISION_LIMIT_MS = "35000";
+    const { revisePlan, GeminiUnavailable } = await import("./gemini");
+    delete process.env.GEMINI_REVISION_LIMIT_MS;
+    let t = Date.now();
+    const now = vi.spyOn(Date, "now").mockImplementation(() => t);
+    const calls: number[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      calls.push(t);
+      t += 30_000; // each busy answer takes 30 s
+      return status(503);
+    });
+    await expect(revisePlan("water cycle", JSON.parse(plan), "Make it shorter", "key")).rejects.toBeInstanceOf(GeminiUnavailable);
+    expect(calls).toHaveLength(1); // 5 s left after the first try: no more calls, no 20 s wait
+    now.mockRestore();
+  });
+});

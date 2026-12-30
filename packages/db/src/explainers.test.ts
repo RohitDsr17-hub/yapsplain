@@ -108,3 +108,76 @@ describe.skipIf(!url)("video queue (real MongoDB)", () => {
     for (let i = 0; i < 5; i++) expect(await useFreeVideo(db, admin)).toBe(true);
   });
 });
+
+describe.skipIf(!url)("storyboard review (real MongoDB)", () => {
+  let db: Db;
+  const dbName = `yap_review_${Date.now()}`;
+  const me = { workspaceId: new ObjectId(), userId: new ObjectId() };
+  beforeAll(async () => {
+    db = (await getClient(url)).db(dbName);
+    await ensureDatabase(db);
+  });
+  afterAll(async () => {
+    await db.dropDatabase();
+    await closeClient();
+  });
+
+  it("edits and AI changes only when the storyboard isn't busy, and a failed change keeps the old one", async () => {
+    const { saveEditedPlan, startRevision, saveRevision, failRevision } = await import("./explainers");
+    const e = await createExplainer(db, me, "How do bees make honey from flowers?");
+    expect(await saveEditedPlan(db, me.workspaceId, e._id, { v: 1 })).toBe(false); // still planning
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    expect(await saveEditedPlan(db, new ObjectId(), e._id, { v: 2 })).toBe(false); // someone else's
+    expect(await saveEditedPlan(db, me.workspaceId, e._id, { v: 2 })).toBe(true);
+    const before = await startRevision(db, me.workspaceId, e._id, "Make it shorter");
+    expect(before?.plan).toEqual({ v: 2 });
+    expect(await startRevision(db, me.workspaceId, e._id, "again")).toBeNull(); // already changing
+    await failRevision(db, e._id, before!.jobId, "busy");
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 2 }, revisionError: "busy" });
+    const job = await startRevision(db, me.workspaceId, e._id, "Make it shorter");
+    await saveRevision(db, e._id, before!.jobId, { plan: { v: 99 }, attempts: 1 }); // a late answer to the old request
+    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status).toBe("revising");
+    await saveRevision(db, e._id, job!.jobId, { plan: { v: 3 }, title: "Bees", attempts: 1 });
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 3 }, title: "Bees", revisionError: null });
+  });
+
+  it("stores a change request or error starting with $ as plain text", async () => {
+    const { startRevision, failRevision } = await import("./explainers");
+    const e = await createExplainer(db, me, "How do bees make honey from flowers?");
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    for (const text of ["$500 example please", "$idea", "$$ROOT"]) {
+      const job = await startRevision(db, me.workspaceId, e._id, text);
+      expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.revisionRequest).toBe(text);
+      await failRevision(db, e._id, job!.jobId, text);
+      expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.revisionError).toBe(text);
+    }
+  });
+
+  it("a failed change puts back a finished video's status, and a failed video's next try stays free", async () => {
+    const { startRevision, failRevision, saveEditedPlan, queueVideo, claimNextVideo, failRender, finishRender } = await import("./explainers");
+    const e = await createExplainer(db, me, "How does a rainbow form in the sky?");
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    await queueVideo(db, me.workspaceId, e._id, { voice: "sarah", theme: "light" });
+    await claimNextVideo(db);
+    await finishRender(db, e._id, { file: "f.mp4", seconds: 70 });
+    const job = await startRevision(db, me.workspaceId, e._id, "Simpler");
+    await failRevision(db, e._id, job!.jobId, "busy");
+    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.status).toBe("videoReady");
+    await queueVideo(db, me.workspaceId, e._id, { voice: "sarah", theme: "light" });
+    await claimNextVideo(db);
+    await failRender(db, e._id, "oops");
+    await saveEditedPlan(db, me.workspaceId, e._id, { v: 2 });
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", freeRetry: true });
+    await queueVideo(db, me.workspaceId, e._id, { voice: "sarah", theme: "light" });
+    expect((await getExplainer(db, me.workspaceId, e._id.toHexString()))?.freeRetry).toBe(false);
+  });
+
+  it("an interrupted change goes back to the storyboard it started from", async () => {
+    const { startRevision } = await import("./explainers");
+    const e = await createExplainer(db, me, "Why does ice float on water?");
+    await savePlan(db, e._id, { plan: { v: 1 }, attempts: 1 });
+    await startRevision(db, me.workspaceId, e._id, "Simpler", new Date(Date.now() - 60_000));
+    await failStalePlanning(db, new Date());
+    expect(await getExplainer(db, me.workspaceId, e._id.toHexString())).toMatchObject({ status: "planReady", plan: { v: 1 } });
+  });
+});
