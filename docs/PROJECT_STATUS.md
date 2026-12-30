@@ -141,7 +141,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 - A finished video is kept in the browser's cache for 1 hour instead of a day.
 
 How it was checked
-- 74 tests pass, including: another person's session is ended before a different Google account signs in; the role follows ADMIN_EMAIL; a removed person comes back with a new invite; a linked account works after an email change; return links refuse other sites ("//evil.com", tabs, backslashes, line breaks); a second Google account with the same email is not linked.
+- 73 tests pass, including: another person's session is ended before a different Google account signs in; the role follows ADMIN_EMAIL; a removed person comes back with a new invite; a linked account works after an email change; return links refuse other sites ("//evil.com", tabs, backslashes, line breaks); a second Google account with the same email is not linked.
 - In the built app, a signed-out visit to /explainers?x=1 goes to /signin?callbackUrl=%2Fexplainers%3Fx%3D1.
 
 ### F40 Brainstorm with the AI (PR #7, 30 Dec 2026)
