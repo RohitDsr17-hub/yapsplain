@@ -1,0 +1,6 @@
+# SITE_ADDRESS is the server's web address. Caddy gets a free HTTPS certificate for it.
+# Without a domain yet, use the public IP with dashes plus .sslip.io, e.g. 13-233-10-20.sslip.io
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

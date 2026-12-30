@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/out
+.git
+**/.env
+**/.env.*
+!**/.env.example
+packages/components
+packages/remotion-root
+packages/providers
+packages/timing
+packages/scene-schema

@@ -10,7 +10,8 @@
     "make-video": "pnpm --filter @yap/remotion-root make-video --",
     "dev": "pnpm --filter @yap/web dev",
     "build:web": "pnpm --filter @yap/web build",
-    "brand:css": "pnpm --filter @yap/brand build:css"
+    "brand:css": "pnpm --filter @yap/brand build:css",
+    "db:setup": "pnpm --filter @yap/db db-setup"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
