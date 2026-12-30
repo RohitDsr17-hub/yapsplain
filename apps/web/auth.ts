@@ -2,6 +2,7 @@ import NextAuth, { type DefaultSession } from "next-auth";
 import Google from "next-auth/providers/google";
 import { cookies } from "next/headers";
 import { endSessionOfOtherPerson, getDb, prepareSignIn } from "@yap/db";
+import { safeLocalPath } from "@/lib/safe-path";
 import { mongoAdapter, type AppUser } from "@/lib/auth-adapter";
 
 declare module "next-auth" {
@@ -34,20 +35,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     // Invite-only: anyone else gets sent back to /signin with an explanation.
     async signIn({ user, account, profile }) {
+      const jar = await cookies();
+      // A refused sign-in still remembers the page the person wanted.
+      const wanted =
+        jar.get("__Secure-authjs.callback-url")?.value ??
+        jar.get("authjs.callback-url")?.value;
+      let back = "";
+      try {
+        const u = wanted ? new URL(wanted, "http://local.invalid") : null;
+        back = u ? safeLocalPath(u.pathname + u.search, "") : "";
+      } catch {}
+      const refuse = (why: string) =>
+        `/signin?error=${why}${back && back !== "/" ? `&callbackUrl=${encodeURIComponent(back)}` : ""}`;
       const email = (profile?.email ?? user.email ?? "").toString();
       // Google must say the email is verified.
       if (!email || !account || profile?.email_verified !== true)
-        return "/signin?error=notInvited";
+        return refuse("notInvited");
       const db = await getDb();
       const decision = await prepareSignIn(db, {
         email,
         provider: account.provider,
         providerAccountId: account.providerAccountId,
       });
-      if (decision !== "allowed") return `/signin?error=${decision}`;
+      if (decision !== "allowed") return refuse(decision);
       // Signed in as someone else in this browser: end that session, so this Google account is
       // never linked to the other person.
-      const jar = await cookies();
       const token =
         jar.get("__Secure-authjs.session-token")?.value ??
         jar.get("authjs.session-token")?.value;

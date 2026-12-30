@@ -131,7 +131,8 @@ export async function makeVideo(
   _prev: MakeVideoState,
   form: FormData,
 ): Promise<MakeVideoState> {
-  const owner = await currentOwner();
+  const owner = await currentOwnerOrNull();
+  if (!owner) return { error: SIGNED_OUT };
   const id = String(form.get("id") ?? "");
   const voice = voiceChoice.safeParse(form.get("voice"));
   const theme = themeChoice.safeParse(form.get("theme"));
