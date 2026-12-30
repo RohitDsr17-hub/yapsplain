@@ -1,7 +1,20 @@
 import NextAuth, { type DefaultSession } from "next-auth";
 import Google from "next-auth/providers/google";
+import Nodemailer from "next-auth/providers/nodemailer";
+import {
+  CODE_MINUTES,
+  emailConfigured,
+  newCode,
+  sendCodeEmail,
+} from "@/lib/email-code";
 import { cookies } from "next/headers";
-import { endSessionOfOtherPerson, getDb, prepareSignIn } from "@yap/db";
+import {
+  endSessionOfOtherPerson,
+  getDb,
+  normalizeEmail,
+  prepareSignIn,
+  takeDailyAllowance,
+} from "@yap/db";
 import { safeLocalPath } from "@/lib/safe-path";
 import { mongoAdapter, type AppUser } from "@/lib/auth-adapter";
 
@@ -24,17 +37,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // Google proves the email is the person's, so an existing user with that email is linked to their
   // Google account automatically. This also recovers a first sign-in that created the user but
   // failed before the Google account was linked (otherwise Auth.js would refuse them for good).
-  providers: [Google({ allowDangerousEmailAccountLinking: true })],
+  providers: [
+    Google({ allowDangerousEmailAccountLinking: true }),
+    // Sign in with a one-time code by email (F44). Only shown when email sending is set up.
+    ...(emailConfigured()
+      ? [
+          Nodemailer({
+            server: process.env.EMAIL_SERVER,
+            from: process.env.EMAIL_FROM,
+            maxAge: CODE_MINUTES * 60,
+            generateVerificationToken: newCode,
+            sendVerificationRequest: ({ identifier, token }) =>
+              sendCodeEmail(identifier, token),
+          }),
+        ]
+      : []),
+  ],
   session: {
     strategy: "database",
     maxAge: 30 * 24 * 60 * 60,
     updateAge: 24 * 60 * 60,
   },
-  pages: { signIn: "/signin", error: "/signin" },
+  pages: { signIn: "/signin", error: "/signin", verifyRequest: "/signin/code" },
   trustHost: true,
   callbacks: {
     // Invite-only: anyone else gets sent back to /signin with an explanation.
-    async signIn({ user, account, profile }) {
+    async signIn({ user, account, profile, email: emailStep }) {
       const jar = await cookies();
       // A refused sign-in still remembers the page the person wanted.
       const wanted =
@@ -48,8 +76,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const refuse = (why: string) =>
         `/signin?error=${why}${back && back !== "/" ? `&callbackUrl=${encodeURIComponent(back)}` : ""}`;
       const email = (profile?.email ?? user.email ?? "").toString();
-      // Google must say the email is verified.
-      if (!email || !account || profile?.email_verified !== true)
+      if (!email || !account) return refuse("notInvited");
+      const byCode = account.provider === "nodemailer";
+      // Google must say the email is verified; with a code, the code proves it.
+      if (!byCode && profile?.email_verified !== true)
         return refuse("notInvited");
       const db = await getDb();
       const decision = await prepareSignIn(db, {
@@ -58,6 +88,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         providerAccountId: account.providerAccountId,
       });
       if (decision !== "allowed") return refuse(decision);
+      if (byCode && emailStep?.verificationRequest) {
+        // Asking for a code: at most 10 a day for one address, so nobody is flooded with emails.
+        if (
+          !(await takeDailyAllowance(
+            db,
+            "signInCodes",
+            normalizeEmail(email),
+            10,
+          ))
+        )
+          return refuse("tooManyCodes");
+        return true;
+      }
       // Signed in as someone else in this browser: end that session, so this Google account is
       // never linked to the other person.
       const token =

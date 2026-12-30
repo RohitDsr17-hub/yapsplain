@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
 import { safeLocalPath } from "@/lib/safe-path";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { normalizeEmail } from "@yap/db";
+import { emailConfigured } from "@/lib/email-code";
+import { CODE_EMAIL_COOKIE } from "./code/shared";
 import { auth, googleConfigured, signIn } from "@/auth";
 
 export const metadata: Metadata = { title: "Sign in · Yapsplain.ai" };
 
 const ERRORS: Record<string, string> = {
-  notInvited:
-    "This Google account isn't invited yet. Ask your admin for an invite.",
+  notInvited: "This account isn't invited yet. Ask your admin for an invite.",
   removed:
     "This account no longer has access. Ask your admin if that's a mistake.",
-  AccessDenied:
-    "This Google account isn't invited yet. Ask your admin for an invite.",
+  AccessDenied: "This account isn't invited yet. Ask your admin for an invite.",
+  Verification: "That code didn't work or has expired. Ask for a new one.",
+  tooManyCodes:
+    "Too many codes for this email today. Try again tomorrow, or use Google.",
+  badEmail: "Please type a full email address.",
   Configuration:
     "Sign-in isn't working on the server right now. Try again in a minute.",
 };
@@ -27,6 +33,33 @@ export default async function SignInPage({
     ? (ERRORS[error] ?? "Sign-in didn't work. Please try again.")
     : null;
   const ready = googleConfigured();
+  const byEmail = emailConfigured();
+
+  async function sendCode(form: FormData) {
+    "use server";
+    const email = normalizeEmail(String(form.get("email") ?? ""));
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
+      redirect("/signin?error=badEmail");
+    (await cookies()).set(CODE_EMAIL_COOKIE, email, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 15 * 60,
+      path: "/signin",
+    });
+    const url = String(
+      await signIn("nodemailer", {
+        email,
+        redirectTo: safeLocalPath(callbackUrl),
+        redirect: false,
+      }),
+    );
+    // A refusal comes back as a link to /signin with the reason; otherwise the code was sent.
+    const refused = new URL(url, "http://local.invalid");
+    if (refused.pathname === "/signin")
+      redirect(refused.pathname + refused.search);
+    redirect("/signin/code");
+  }
 
   async function continueWithGoogle() {
     "use server";
@@ -121,6 +154,35 @@ export default async function SignInPage({
             We only use your name, email and photo to sign you in.
           </p>
         </form>
+        {byEmail && (
+          <form action={sendCode} className="mx-auto mt-8 w-full max-w-md">
+            <p className="mb-3 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
+              <span className="h-px flex-1 bg-line" /> or get a code by email{" "}
+              <span className="h-px flex-1 bg-line" />
+            </p>
+            <label htmlFor="email" className="sr-only">
+              Your email
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                inputMode="email"
+                placeholder="you@example.com"
+                className="h-12 min-w-0 rounded-lg sm:flex-1 border border-line bg-surface px-4 text-[16px] text-ink placeholder:text-muted focus:border-primary focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="h-12 rounded-lg border border-line px-5 text-[15px] font-semibold hover:border-primary"
+              >
+                Send me a code
+              </button>
+            </div>
+          </form>
+        )}
       </section>
     </main>
   );

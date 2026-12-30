@@ -9,6 +9,8 @@ import {
   createUserWithWorkspace,
   getDb,
   normalizeEmail,
+  saveSignInCode,
+  useSignInCode,
   type User,
 } from "@yap/db";
 
@@ -143,6 +145,23 @@ export function mongoAdapter(): Adapter {
             expires: s.expires,
           }
         : null;
+    },
+    // One-time email codes (F44): one live code per person, a few wrong guesses use it up.
+    async createVerificationToken(token) {
+      await saveSignInCode(
+        await getDb(),
+        normalizeEmail(token.identifier),
+        token.token,
+        token.expires,
+      );
+      return token;
+    },
+    async useVerificationToken({ identifier, token }) {
+      return useSignInCode(
+        await getDb(),
+        normalizeEmail(identifier ?? ""),
+        token,
+      );
     },
     async deleteSession(sessionToken) {
       await (await sessions()).deleteOne({ sessionToken });

@@ -1,0 +1,42 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Db } from "mongodb";
+import { closeClient, getClient } from "./client";
+import { ensureDatabase } from "./setup";
+import { CODE_ATTEMPTS, saveSignInCode, useSignInCode } from "./sign-in-codes";
+
+const url = process.env.MONGODB_URI_TEST;
+describe.skipIf(!url)("sign-in codes (real MongoDB)", () => {
+  const dbName = `yap_codes_${Date.now()}`;
+  let db: Db;
+  beforeAll(async () => {
+    db = (await getClient(url)).db(dbName);
+    await ensureDatabase(db);
+  });
+  afterAll(async () => {
+    await db.dropDatabase();
+    await closeClient();
+  });
+  const later = () => new Date(Date.now() + 600_000);
+
+  it("a code works once, and only the newest code works", async () => {
+    await saveSignInCode(db, "a@example.com", "old", later());
+    await saveSignInCode(db, "a@example.com", "new", later());
+    expect(await useSignInCode(db, "a@example.com", "old")).toBeNull();
+    expect(await useSignInCode(db, "a@example.com", "new")).toMatchObject({ identifier: "a@example.com" });
+    expect(await useSignInCode(db, "a@example.com", "new")).toBeNull();
+  });
+
+  it(`${CODE_ATTEMPTS} wrong guesses use the code up`, async () => {
+    await saveSignInCode(db, "b@example.com", "right", later());
+    for (let i = 0; i < CODE_ATTEMPTS - 1; i++) expect(await useSignInCode(db, "b@example.com", "wrong")).toBeNull();
+    expect(await useSignInCode(db, "b@example.com", "right")).not.toBeNull(); // still works after 4
+    await saveSignInCode(db, "b@example.com", "right", later());
+    for (let i = 0; i < CODE_ATTEMPTS; i++) await useSignInCode(db, "b@example.com", "wrong");
+    expect(await useSignInCode(db, "b@example.com", "right")).toBeNull();
+  });
+
+  it("someone else's code doesn't work for this email", async () => {
+    await saveSignInCode(db, "c@example.com", "c-code", later());
+    expect(await useSignInCode(db, "d@example.com", "c-code")).toBeNull();
+  });
+});

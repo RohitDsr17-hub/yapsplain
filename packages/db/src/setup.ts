@@ -14,6 +14,11 @@ export const COLLECTIONS: Record<string, IndexDescription[]> = {
     { key: { sessionToken: 1 }, name: "sessionToken_unique", unique: true },
     { key: { expires: 1 }, name: "expires_ttl", expireAfterSeconds: 0 },
   ],
+  // One-time sign-in codes (F44); removed by MongoDB once they expire.
+  signInCodes: [
+    { key: { identifier: 1 }, name: "identifier" },
+    { key: { expires: 1 }, name: "expires_ttl", expireAfterSeconds: 0 },
+  ],
   invites: [
     { key: { tokenHash: 1 }, name: "tokenHash_unique", unique: true },
     { key: { email: 1, status: 1 }, name: "email_status" },
