@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { ArrowRight, Sparkle } from "@phosphor-icons/react/dist/ssr";
 import { createIdea, type IdeaFormState } from "@/app/(app)/explainers/actions";
+import { BrainstormPanel } from "./brainstorm-panel";
 
 const EXAMPLES = [
   "Why do we have day and night?",
@@ -49,6 +50,7 @@ export function IdeaForm() {
           <ArrowRight size={18} weight="bold" aria-hidden />
         </button>
       </div>
+      <BrainstormPanel idea={idea} disabled={tooShort} onUse={setIdea} />
       {state.error && (
         <p id="idea-error" role="alert" className="rounded-md border border-danger bg-surface px-4 py-3 text-[15px]">
           {state.error}

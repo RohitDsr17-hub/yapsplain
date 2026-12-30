@@ -107,25 +107,46 @@ export interface PlanResult {
 /** A busy, missing or failing model: worth trying the fallback model. */
 export class GeminiUnavailable extends Error {}
 
+/** What a call asks for: the instructions, the JSON shape of the answer, and how inventive to be. */
+export interface CallConfig {
+  system: string;
+  schema: unknown;
+  temperature: number;
+  /** Models to try, in order. Defaults to the storyboard models. */
+  models?: string[];
+  /** How long one model may take. Defaults to the storyboard limit. */
+  timeoutMs?: number;
+  /** Stop trying other models once this long has passed in all. */
+  totalMs?: number;
+  /** Wait and try every model once more when all are busy (default true). */
+  secondRound?: boolean;
+}
+
+const storyboardConfig = (): CallConfig => ({
+  system: systemPrompt(),
+  schema: planJsonSchema(),
+  temperature: 0.7,
+});
+
 async function callModel(
   model: string,
   apiKey: string,
   contents: unknown[],
-  timeoutMs = CALL_TIMEOUT_MS,
+  cfg: CallConfig = storyboardConfig(),
 ) {
   let res: Response;
   try {
     res = await fetch(`${API}/${model}:generateContent`, {
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(cfg.timeoutMs ?? CALL_TIMEOUT_MS),
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt() }] },
+        systemInstruction: { parts: [{ text: cfg.system }] },
         contents,
         generationConfig: {
           responseMimeType: "application/json",
-          responseJsonSchema: planJsonSchema(),
-          temperature: 0.7,
+          responseJsonSchema: cfg.schema,
+          temperature: cfg.temperature,
         },
       }),
     });
@@ -158,7 +179,7 @@ async function callModel(
   // Ran out of room before finishing the JSON: another model (or the next round) may manage it.
   if (candidate?.finishReason === "MAX_TOKENS")
     throw new GeminiUnavailable(
-      `Gemini ${model} ran out of room before finishing the storyboard`,
+      `Gemini ${model} ran out of room before finishing its answer`,
     );
   if (candidate?.finishReason && candidate.finishReason !== "STOP")
     throw new Error(
@@ -176,10 +197,17 @@ async function callModel(
 async function callGemini(
   apiKey: string,
   contents: unknown[],
+  cfg: CallConfig = storyboardConfig(),
   deadline = Infinity,
 ) {
-  const models = [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS])];
-  const rounds = [0, Number(process.env.GEMINI_RETRY_WAIT_MS ?? 20_000)];
+  if (cfg.totalMs) deadline = Math.min(deadline, Date.now() + cfg.totalMs);
+  const models = [
+    ...new Set(cfg.models ?? [GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]),
+  ];
+  const rounds =
+    cfg.secondRound === false
+      ? [0]
+      : [0, Number(process.env.GEMINI_RETRY_WAIT_MS ?? 20_000)];
   let last: unknown;
   for (const wait of rounds) {
     if (wait > 0) {
@@ -188,14 +216,13 @@ async function callGemini(
     }
     for (const model of models) {
       const left = deadline - Date.now();
-      if (left < 10_000) break;
+      // Not worth starting another model with only a few seconds left.
+      if (left < (cfg.totalMs ? 3_000 : 10_000)) break;
       try {
-        return await callModel(
-          model,
-          apiKey,
-          contents,
-          Math.min(CALL_TIMEOUT_MS, left),
-        );
+        return await callModel(model, apiKey, contents, {
+          ...cfg,
+          timeoutMs: Math.min(cfg.timeoutMs ?? CALL_TIMEOUT_MS, left),
+        });
       } catch (e) {
         if (!(e instanceof GeminiUnavailable)) throw e;
         console.warn(`[gemini] ${e.message.split("\n")[0]}`);
@@ -206,6 +233,13 @@ async function callGemini(
   throw last ?? new GeminiUnavailable("Gemini took too long");
 }
 
+/** A Gemini call with its own instructions and answer shape (used by brainstorming). */
+export const callGeminiWith = (
+  apiKey: string,
+  contents: unknown[],
+  cfg: CallConfig,
+) => callGemini(apiKey, contents, cfg);
+
 /** Asks for a storyboard, checks it, and asks once more with the problems if it fails (design doc). */
 async function planLoop(
   apiKey: string,
@@ -215,7 +249,12 @@ async function planLoop(
   let lastProblems: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     if (attempt > 1 && deadline - Date.now() < 30_000) break;
-    const { text, usage, model } = await callGemini(apiKey, contents, deadline);
+    const { text, usage, model } = await callGemini(
+      apiKey,
+      contents,
+      storyboardConfig(),
+      deadline,
+    );
     let problems: string[];
     try {
       const parsed = ScenePlan.safeParse(JSON.parse(text));

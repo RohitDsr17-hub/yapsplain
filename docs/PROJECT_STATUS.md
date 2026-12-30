@@ -24,14 +24,14 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 |---|---|---|
 | 1. Video engine | 4 | 4 |
 | 2. Web app foundations | 4 | 7 |
-| 3. Create a video | 9 | 14 |
+| 3. Create a video | 10 | 14 |
 | 4. Library and home | 0 | 4 |
 | 5. Daily Picks | 0 | 4 |
 | 6. Publishing | 0 | 5 |
 | 7. Paid plans | 0 | 1 |
 | 8. Learning from results | 0 | 1 |
 | 9. Polish | 0 | 3 |
-| **All** | **17** | **43** |
+| **All** | **18** | **43** |
 
 **Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
@@ -63,7 +63,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | # | Feature | Status | Proof |
 |---|---|---|---|
 | F12 | New idea screen (type your idea) | ✅ Done | PR #5 |
-| F40 | Brainstorm the idea with the AI before the storyboard (it asks a question or two, suggests angles) | ⏳ Next | |
+| F40 | Brainstorm the idea with the AI before the storyboard (it asks a question or two, suggests angles) | ✅ Done | PR #7 |
 | F41 | Idea autosave (a half-typed idea is kept if you leave the page) | ⏳ Not started | |
 | F13 | Speak your idea (speech to text) | ⏳ Not started | |
 | F14 | Background jobs, so long steps run safely | ✅ Done for storyboards (runs inside our server; Inngest not needed on our own server) | PR #5 |
@@ -126,6 +126,19 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F40 Brainstorm with the AI (PR #7, 30 Dec 2026)
+
+**In plain words:** on the New video screen, after typing an idea, you can press **Brainstorm with AI**. In a second or two it asks one or two questions that would change the video most (usually who it's for and what to focus on), each with answers you just tap, and offers three different angles: a working title and an opening line. Tap what fits, skip the rest, press **Add to my idea**, and your choices are added to the idea before you make the storyboard. **Other suggestions** gives a fresh set.
+
+What was added
+- A quick Gemini call with its own short instructions and answer shape. It uses a fast model first (Gemini 3.5 Flash Lite), then the backup models, waits at most 8 seconds per model and 20 seconds in all.
+- Up to 30 brainstorms a day per person (no limit for admins). You can always skip it and make the storyboard straight away.
+- After code review and hand testing: Add to my idea keeps anything you typed meanwhile; brainstorming again replaces the earlier angle and answers instead of stacking them; it warns instead of going past 2,000 characters; a failed "Other suggestions" or a lost connection shows a message and keeps your idea; a slightly-off AI answer is tidied, or the next model tries; it gives up after 20 seconds in all, so Make the storyboard never waits long behind it; the close button is a full phone-size target.
+
+How it was checked
+- Tests: the quick model is asked first, a busy one falls back to the next, it gives up after one round, and answers and the angle are combined into the idea correctly.
+- In a browser with real Gemini, on a laptop and on a phone: "How do volcanoes erupt?" got two questions and three angles in 1.4 to 1.8 seconds. Tapping an answer and an angle, then Add to my idea, filled the idea box with them.
 
 ### F16 Review the storyboard (PR #6, 30 Dec 2026)
 
