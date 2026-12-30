@@ -23,7 +23,11 @@ import {
   useFreeVideo,
   voiceChoice,
 } from "@yap/db";
-import { currentOwner } from "@/lib/current-user";
+import {
+  SIGNED_OUT,
+  currentOwner,
+  currentOwnerOrNull,
+} from "@/lib/current-user";
 import {
   friendlyPlanError,
   startPlanning,
@@ -49,7 +53,8 @@ export async function createIdea(
   _prev: IdeaFormState,
   form: FormData,
 ): Promise<IdeaFormState> {
-  const owner = await currentOwner();
+  const owner = await currentOwnerOrNull();
+  if (!owner) return { error: SIGNED_OUT };
   const raw = String(form.get("idea") ?? "");
   const parsed = ideaText.safeParse(raw);
   if (!parsed.success)
@@ -126,7 +131,8 @@ export async function makeVideo(
   _prev: MakeVideoState,
   form: FormData,
 ): Promise<MakeVideoState> {
-  const owner = await currentOwner();
+  const owner = await currentOwnerOrNull();
+  if (!owner) return { error: SIGNED_OUT };
   const id = String(form.get("id") ?? "");
   const voice = voiceChoice.safeParse(form.get("voice"));
   const theme = themeChoice.safeParse(form.get("theme"));
@@ -190,7 +196,8 @@ export async function saveSceneEdit(
   _prev: ReviewFormState,
   form: FormData,
 ): Promise<ReviewFormState> {
-  const owner = await currentOwner();
+  const owner = await currentOwnerOrNull();
+  if (!owner) return { error: SIGNED_OUT };
   const id = String(form.get("id") ?? "");
   const sceneId = String(form.get("sceneId") ?? "");
   const narration = String(form.get("narration") ?? "");
@@ -228,7 +235,8 @@ export async function askForChanges(
   _prev: ReviewFormState,
   form: FormData,
 ): Promise<ReviewFormState> {
-  const owner = await currentOwner();
+  const owner = await currentOwnerOrNull();
+  if (!owner) return { error: SIGNED_OUT };
   const id = String(form.get("id") ?? "");
   const raw = String(form.get("request") ?? "");
   const request = revisionText.safeParse(raw);
@@ -279,7 +287,8 @@ const BRAINSTORMS_PER_DAY = 30;
 export async function brainstorm(
   idea: string,
 ): Promise<{ result?: Brainstorm; error?: string }> {
-  const owner = await currentOwner();
+  const owner = await currentOwnerOrNull();
+  if (!owner) return { error: SIGNED_OUT };
   const text = ideaText.safeParse(idea);
   if (!text.success) return { error: text.error.issues[0]?.message };
   const db = await getDb();

@@ -59,7 +59,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     "Content-Type": "video/mp4",
     "Accept-Ranges": "bytes",
     // The page links to ?v=<finished time>, so a remade video gets a new URL and can be cached.
-    "Cache-Control": new URL(req.url).searchParams.has("v") ? "private, max-age=86400, immutable" : "private, no-cache",
+    "Cache-Control": new URL(req.url).searchParams.has("v") ? "private, max-age=3600, immutable" : "private, no-cache",
   };
   if (new URL(req.url).searchParams.has("download")) headers["Content-Disposition"] = `attachment; filename="${name}"`;
 

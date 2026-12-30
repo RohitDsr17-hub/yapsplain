@@ -1,6 +1,16 @@
-import type { Adapter, AdapterAccount, AdapterSession, AdapterUser } from "next-auth/adapters";
+import type {
+  Adapter,
+  AdapterAccount,
+  AdapterSession,
+  AdapterUser,
+} from "next-auth/adapters";
 import { ObjectId } from "mongodb";
-import { createUserWithWorkspace, getDb, normalizeEmail, type User } from "@yap/db";
+import {
+  createUserWithWorkspace,
+  getDb,
+  normalizeEmail,
+  type User,
+} from "@yap/db";
 
 /** What the app adds to Auth.js's user: role and workspace come from our own users collection. */
 export type AppUser = AdapterUser & { role: User["role"]; workspaceId: string };
@@ -28,8 +38,12 @@ interface SessionDoc {
  *  and a removed user's sessions stop working. */
 export function mongoAdapter(): Adapter {
   const users = async () => (await getDb()).collection<User>("users");
-  const accounts = async () => (await getDb()).collection<AdapterAccount & { userId: ObjectId }>("authAccounts");
-  const sessions = async () => (await getDb()).collection<SessionDoc>("sessions");
+  const accounts = async () =>
+    (await getDb()).collection<AdapterAccount & { userId: ObjectId }>(
+      "authAccounts",
+    );
+  const sessions = async () =>
+    (await getDb()).collection<SessionDoc>("sessions");
 
   return {
     async createUser(user) {
@@ -51,7 +65,9 @@ export function mongoAdapter(): Adapter {
       return u ? toAdapterUser(u) : null;
     },
     async getUserByAccount({ provider, providerAccountId }) {
-      const account = await (await accounts()).findOne({ provider, providerAccountId });
+      const account = await (
+        await accounts()
+      ).findOne({ provider, providerAccountId });
       if (!account) return null;
       const u = await (await users()).findOne({ _id: account.userId });
       return u ? toAdapterUser(u) : null;
@@ -61,15 +77,23 @@ export function mongoAdapter(): Adapter {
       const set: Partial<User> = { updatedAt: new Date() };
       if (user.name !== undefined) set.name = user.name;
       if (user.image !== undefined) set.image = user.image;
-      if (user.emailVerified !== undefined) set.emailVerified = user.emailVerified;
-      const u = await (await users()).findOneAndUpdate({ _id }, { $set: set }, { returnDocument: "after" });
+      if (user.emailVerified !== undefined)
+        set.emailVerified = user.emailVerified;
+      const u = await (
+        await users()
+      ).findOneAndUpdate({ _id }, { $set: set }, { returnDocument: "after" });
       if (!u) throw new Error("user not found");
       return toAdapterUser(u);
     },
     async linkAccount(account) {
       // Only what sign-in needs; Google's tokens are not kept.
-      await (await accounts()).updateOne(
-        { provider: account.provider, providerAccountId: account.providerAccountId },
+      await (
+        await accounts()
+      ).updateOne(
+        {
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+        },
         {
           $set: {
             provider: account.provider,
@@ -82,7 +106,11 @@ export function mongoAdapter(): Adapter {
       );
     },
     async createSession(session) {
-      const doc = { sessionToken: session.sessionToken, userId: new ObjectId(session.userId), expires: session.expires };
+      const doc = {
+        sessionToken: session.sessionToken,
+        userId: new ObjectId(session.userId),
+        expires: session.expires,
+      };
       await (await sessions()).insertOne(doc);
       return session;
     },
@@ -91,18 +119,30 @@ export function mongoAdapter(): Adapter {
       if (!s || s.expires < new Date()) return null;
       const u = await (await users()).findOne({ _id: s.userId });
       if (!u || u.status !== "active") return null; // removed people are signed out
-      const session: AdapterSession = { sessionToken, userId: u._id.toHexString(), expires: s.expires };
+      const session: AdapterSession = {
+        sessionToken,
+        userId: u._id.toHexString(),
+        expires: s.expires,
+      };
       return { session, user: toAdapterUser(u) };
     },
     async updateSession(session) {
       const set: Partial<SessionDoc> = {};
       if (session.expires) set.expires = session.expires;
-      const s = await (await sessions()).findOneAndUpdate(
+      const s = await (
+        await sessions()
+      ).findOneAndUpdate(
         { sessionToken: session.sessionToken },
         { $set: set },
         { returnDocument: "after" },
       );
-      return s ? { sessionToken: s.sessionToken, userId: s.userId.toHexString(), expires: s.expires } : null;
+      return s
+        ? {
+            sessionToken: s.sessionToken,
+            userId: s.userId.toHexString(),
+            expires: s.expires,
+          }
+        : null;
     },
     async deleteSession(sessionToken) {
       await (await sessions()).deleteOne({ sessionToken });

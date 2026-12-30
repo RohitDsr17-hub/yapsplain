@@ -23,7 +23,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | Phase | Done | Total |
 |---|---|---|
 | 1. Video engine | 4 | 4 |
-| 2. Web app foundations | 4 | 7 |
+| 2. Web app foundations | 4 | 8 |
 | 3. Create a video | 10 | 14 |
 | 4. Library and home | 0 | 4 |
 | 5. Daily Picks | 0 | 4 |
@@ -31,7 +31,7 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | 7. Paid plans | 0 | 1 |
 | 8. Learning from results | 0 | 1 |
 | 9. Polish | 0 | 3 |
-| **All** | **18** | **43** |
+| **All** | **18** | **44** |
 
 **Build order (gR chose "Daily Picks, then paid plans", 30 Dec 2026):** finish the main app (sign-in, idea to video, saved videos: phases 2 to 4), then Daily Picks, then Instagram and YouTube posting, then paid plans, then learning from each user's results. **Pricing (gR agreed 30 Dec 2026):** everyone gets 3 free videos (invite-only at first); subscriptions switch on as soon as posting works, starting around ₹999 a month; early subscribers keep a lower founder price while they stay subscribed; prices rise for new users as the product improves. The database already records each person's plan and free videos used. Exact prices and the first niche are still drafts. Plan: https://claude.ai/artifact/LaS4qFJQ1FuJ8kFVHsbYgi
 
@@ -54,8 +54,9 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F06 | App shell: sidebar and top bar on laptop, bottom tab bar on phone, empty page for each section | ✅ Done | PR #3 |
 | F07 | Own server on AWS: Docker image, HTTPS, auto-deploy on every merge | 🙋 Built, needs gR's AWS account to go live | PR #4 |
 | F08 | Database: MongoDB connection, first 7 collections and indexes, health check | ✅ Done (connects to Atlas once gR gives the connection string) | PR #4 |
-| F09 | Sign in with Google, invite-only, private workspace created on first sign-in | ✅ Done (needs gR's Google sign-in keys to work on the server) | PR #5 |
+| F09 | Sign in with Google, invite-only, private workspace created on first sign-in | ✅ Done (needs gR's Google sign-in keys to work on the server); safety fixes in review | PR #5, PR #8 |
 | F10 | Private workspace per user (nobody sees anyone else's data) | 🚧 Workspace is created at sign-in; per-workspace data rules come with the first saved data (F12) | PR #5 |
+| F44 | Sign in without Google (method waiting on gR: one-time email code suggested) | ⏳ Next after the sign-in safety fixes | |
 | F11 | Admin Team screen: invite, remove, per-user limits | ⏳ Not started | |
 
 ### Phase 3. Create a video (Idea, Review storyboard, Generate)
@@ -126,6 +127,22 @@ Status key: ✅ Done · 🔍 In review (PR open) · 🚧 Building · ⏳ Not sta
 | F33 | Phone polish and native-app readiness pass | ⏳ Not started | |
 
 ## What each finished feature delivered
+
+### F09 follow-up: sign-in safety fixes (PR #8, 30 Dec 2026)
+
+**In plain words:** fixes from a security review of sign-in, before anyone is invited or Instagram is connected.
+
+- **Shared browser:** if one person is signed in and another person finishes a Google sign-in in the same browser, the first person is signed out and the second signs in to their own account. Before, the second Google account could be attached to the first person's account.
+- **Admin role** now follows the ADMIN_EMAIL setting at every sign-in, not only the first.
+- **A removed person who is invited again** can sign in again.
+- **Google must confirm the email is verified.** A linked Google account still works if its email changes.
+- **Coming back to the page you wanted:** a signed-out visit returns there after sign-in (only pages on this site).
+- **Signed out while editing:** saving or asking for changes shows a message and keeps your text, instead of jumping to the sign-in page.
+- A finished video is kept in the browser's cache for 1 hour instead of a day.
+
+How it was checked
+- 73 tests pass, including: another person's session is ended before a different Google account signs in; the role follows ADMIN_EMAIL; a removed person comes back with a new invite; a linked account works after an email change; return links refuse other sites ("//evil.com", tabs, backslashes, line breaks); a second Google account with the same email is not linked.
+- In the built app, a signed-out visit to /explainers?x=1 goes to /signin?callbackUrl=%2Fexplainers%3Fx%3D1.
 
 ### F40 Brainstorm with the AI (PR #7, 30 Dec 2026)
 
